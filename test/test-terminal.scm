@@ -190,4 +190,12 @@
   (test-equal "and the key after it is read as usual" '("C-up" "x")
               (keys-from-shell "printf '\\033[1;'; sleep 0.3; printf '5Ax'")))
 
+(test-group "a pause after ESC"
+  (test-equal "Up with 90 ms between ESC and [A is still Up" '("up")
+              (keys-from-shell "printf '\\033'; sleep 0.09; printf '[A'"))
+  (test-equal "F1 with 90 ms between ESC and OP is still F1" '("F1")
+              (keys-from-shell "printf '\\033'; sleep 0.09; printf 'OP'"))
+  (test-equal "with 400 ms it is the Escape key, then typing" '("escape" "[" "A")
+              (keys-from-shell "printf '\\033'; sleep 0.4; printf '[A'")))
+
 (test-end "terminal")

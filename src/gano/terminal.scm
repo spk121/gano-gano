@@ -389,8 +389,10 @@
 ;;; so the following key is not garbled.
 
 ;; Milliseconds to wait for the character after an ESC (or ESC [, ESC O)
-;; before taking it as the Escape key (or Alt+[, Alt+O)
-(define escape-timeout-ms 50)
+;; before taking it as the Escape key (or Alt+[, Alt+O).  Too short, and
+;; a key split by a slow connection becomes Escape and typed text; too
+;; long, and the Escape key is slow.  (vim waits 100, tmux 500.)
+(define escape-timeout-ms 150)
 
 ;; Milliseconds to wait for the rest of a sequence once it has plainly
 ;; begun (ESC [ and another character): it is no longer ambiguous, and
