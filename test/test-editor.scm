@@ -1726,6 +1726,30 @@
                 (list (cbuf-home-pos (editor-cbuf st)) (cbuf-limit-pos (editor-cbuf st))))
     (delete-file (editor-filename st))))
 
+(define (help-screen-lines)
+  "The lines of the help screen"
+  (let ([st (open-editor "x\n" #:width 100 #:height 300)])
+    (type! st '(ctrl . #\g))
+    (let ([lines (cbuf-text (car ((@@ (gano editor) editor-help) st)))])
+      (delete-file (editor-filename st))
+      lines)))
+
+(define (help-line-of name)
+  "The help screen line for the command NAME (the first, in the main part)"
+  (find (lambda (line) (string-prefix? (string-append name " ") line)) (help-screen-lines)))
+
+(test-group "the help separates a command's keys"
+  (test-assert "with commas" (string-contains (help-line-of "search") "^W, F6"))
+  (test-assert "even ^K shortcuts, which have spaces in them"
+               (string-contains (help-line-of "first-line") "A-\\, C-home, ^K g t"))
+  (let ([column (lambda (name)
+                  (string-contains (help-line-of name)
+                                   (command-help (command-table-ref editor-commands name))))])
+    (test-equal "and the help texts line up, however many keys there are"
+                '(#t #t #t)
+                (map (lambda (name) (= (column name) (column "save")))
+                     '("first-line" "normalize" "select-all")))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

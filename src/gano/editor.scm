@@ -793,9 +793,14 @@
       (string-append str " ")
       (string-append str (make-string (- width (string-length str)) #\space))))
 
-(define (help-entry command mode)
+(define (help-keys command mode)
+  "COMMAND's shortcuts in MODE as shown in the help, separated by commas
+   (a shortcut such as \"^K s a\" has spaces in it)"
+  (string-join (command-shortcuts command mode) ", "))
+
+(define (help-entry command mode keys-width)
   (string-append (pad (command-name command) 12)
-                 (pad (string-join (command-shortcuts command mode) " ") 16)
+                 (pad (help-keys command mode) keys-width)
                  (command-help command)))
 
 (define (prompt-shortcut-mode command)
@@ -808,8 +813,17 @@
   "The help screen's text, made from the command table.  A command with
    keys at a prompt is listed again with those keys under \"At a
    prompt\"."
-  (let ([prompt-commands (filter prompt-shortcut-mode
-                                 (command-table-commands editor-commands))])
+  (let* ([main-commands (command-table-commands editor-commands MMAIN)]
+         [prompt-commands (filter prompt-shortcut-mode
+                                  (command-table-commands editor-commands))]
+         ;; the keys column fits the longest list of keys, so the help
+         ;; texts line up
+         [keys-width (+ 2 (apply max 14
+                                 (append (map (lambda (c) (string-length (help-keys c MMAIN)))
+                                              main-commands)
+                                         (map (lambda (c) (string-length
+                                                           (help-keys c (prompt-shortcut-mode c))))
+                                              prompt-commands))))])
     (string-join
      (append
       (list "gano help"
@@ -820,9 +834,9 @@
             ""
             "Editing"
             "")
-      (map (lambda (c) (help-entry c MMAIN)) (command-table-commands editor-commands MMAIN))
+      (map (lambda (c) (help-entry c MMAIN keys-width)) main-commands)
       (list "" "At a prompt" "")
-      (map (lambda (c) (help-entry c (prompt-shortcut-mode c))) prompt-commands))
+      (map (lambda (c) (help-entry c (prompt-shortcut-mode c) keys-width)) prompt-commands))
      "\n")))
 
 (define (cmd-help state)
