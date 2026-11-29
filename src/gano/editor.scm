@@ -459,6 +459,12 @@
 
 ;; --- Search ---
 
+(define (search-default-label label previous)
+  "LABEL for a prompt, offering the PREVIOUS search text if there is one"
+  (if (string-null? previous)
+      (string-append label ": ")
+      (format #f "~a [~a]: " label previous)))
+
 (define (find-next cbuf pattern)
   "Find PATTERN (ignoring case) after the cursor, wrapping at the end of
    the buffer.  Returns (line index wrapped?) or #f."
@@ -481,12 +487,41 @@
               [hit (list line hit (or (> (+ line0 i) (- n 1)) (= i n)))]
               [else (loop (+ i 1))]))))))
 
-(define (cmd-search state)
+(define (last-match-before text pattern limit)
+  "The index of the last match of PATTERN (ignoring case) in TEXT that
+   starts before LIMIT (#f for no limit), or #f"
+  (let loop ([start 0] [found #f])
+    (let ([hit (and (<= start (string-length text))
+                    (string-contains-ci text pattern start))])
+      (if (and hit (or (not limit) (< hit limit)))
+          (loop (+ hit 1) hit)
+          found))))
+
+(define (find-previous cbuf pattern)
+  "Find PATTERN (ignoring case) before the cursor, wrapping at the start
+   of the buffer.  Returns (line index wrapped?) or #f."
+  (let* ([lines (list->vector (cbuf-text cbuf))]
+         [n (vector-length lines)]
+         [line0 (cbuf-line-cur cbuf)]
+         [index0 (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf))])
+    (let loop ([i 0])
+      (and (<= i n)                     ; n+1 lines: line0 is visited twice
+           (let* ([line (modulo (- line0 i) n)]
+                  [hit (last-match-before (vector-ref lines line) pattern
+                                          (and (= i 0) index0))])
+             (cond
+              ;; on the second visit to line0 only matches from the cursor count
+              [(and hit (= i n) (< hit index0)) #f]
+              [hit (list line hit (or (< (- line0 i) 0) (= i n)))]
+              [else (loop (+ i 1))]))))))
+
+(define* (cmd-search state #:optional (backward? #f))
+  "Ask for text and go to its next match (its previous one if BACKWARD?),
+   ignoring case and wrapping round the buffer.  An empty answer
+   searches again for the previous text."
   (let ([previous (editor-last-search state)])
     (ask-text! state
-               (if (string-null? previous)
-                   "Search: "
-                   (format #f "Search [~a]: " previous))
+               (search-default-label (if backward? "Search backward" "Search") previous)
                ""
                (lambda (state answer)
                  (let ([pattern (if (string-null? answer) previous answer)]
@@ -497,7 +532,7 @@
                          (set-editor-last-search! state pattern)
                          (let ([start (list (cbuf-line-cur cbuf)
                                             (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf)))]
-                               [hit (find-next cbuf pattern)])
+                               [hit ((if backward? find-previous find-next) cbuf pattern)])
                            (cond
                             [(not hit)
                              (message! state "\"~a\" not found" pattern)]
@@ -509,11 +544,6 @@
                #:mode MSEARCH)))
 
 ;; --- Replace ---
-
-(define (search-default-label label previous)
-  (if (string-null? previous)
-      (string-append label ": ")
-      (format #f "~a [~a]: " label previous)))
 
 (define (cmd-replace state)
   "Ask for the text to replace and its replacement, then go through the
@@ -819,6 +849,8 @@
                     "^\\" "A-r")
     ;; In place of the standard commands of these names:
     (editor-command "search"    "Search forward for text, wrapping" cmd-search "^W" "F6")
+    (editor-command "search-back" "Search backward for text, wrapping"
+                    (lambda (state) (cmd-search state #t)) "A-q")
     (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g")
     (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "^K")
     (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")

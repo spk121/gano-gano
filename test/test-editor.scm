@@ -428,6 +428,32 @@
     (test-equal "^C cancels" "Cancelled" (editor-status-message st))
     (test-equal "search text isn't typed into the buffer"
                 "alpha beta\ngamma BETA\ndelta\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "alpha beta\ngamma BETA\ndelta beta\n")])
+    (type! st 'down 'down 'end '(alt . #\q))
+    (test-equal "backward search prompt" "Search backward: " (editor-prompt-label st))
+    (type! st "beta" 'enter)
+    (test-equal "finds the match before the cursor" '(2 6) (cursor st))
+    (type! st '(alt . #\q))
+    (test-equal "offers the previous search" "Search backward [beta]: " (editor-prompt-label st))
+    (type! st 'enter)
+    (test-equal "Enter repeats it; case is ignored" '(1 6) (cursor st))
+    (type! st '(alt . #\q) 'enter)
+    (test-equal "on to the first line" '(0 6) (cursor st))
+    (test-equal "without wrapping yet" "" (editor-status-message st))
+    (type! st '(alt . #\q) 'enter)
+    (test-equal "wraps to the bottom" '(2 6) (cursor st))
+    (test-equal "and says so" "Search wrapped" (editor-status-message st))
+    (type! st '(ctrl . #\w))
+    (test-equal "both directions share the previous search" "Search [beta]: "
+                (editor-prompt-label st))
+    (type! st '(ctrl . #\c) '(alt . #\q) "gamma" 'enter)
+    (test-equal "a match at the start of a line" '(1 0) (cursor st))
+    (type! st '(alt . #\q) 'enter)
+    (test-equal "only one" "This is the only occurrence" (editor-status-message st))
+    (test-equal "cursor stays on it" '(1 0) (cursor st))
+    (type! st '(alt . #\q) "zzz" 'enter)
+    (test-equal "not found" "\"zzz\" not found" (editor-status-message st))
     (delete-file (editor-filename st))))
 
 (test-group "go to line"
@@ -544,7 +570,8 @@
     (test-assert "and the prompt is closed" (not (editor-prompt-label st)))
     (cbuf-beginning-of-line! (editor-cbuf st))
     (type! st '(ctrl . #\\))
-    (test-equal "replace asks first for the search text" "Search (to replace): "
+    (test-equal "replace asks first for the search text, offering A-q's"
+                "Search (to replace) [cat]: "
                 (editor-prompt-label st))
     (type! st "dog" 'enter)
     (test-equal "then for the replacement" "Replace with: " (editor-prompt-label st))
@@ -708,7 +735,7 @@
 
 (test-group "result messages"
   (let ([st (open-editor "cat\n")])
-    (type! st '(alt . #\q) "dog" 'enter)
+    (type! st '(alt . #\x) "search-ci" 'enter "dog" 'enter)
     (test-equal "a failed search says so" "Not found" (editor-status-message st))
     (type! st '(alt . #\x) "replace-all" 'enter "a" 'enter "o" 'enter "y")
     (test-equal "replace-all counts" "Replaced 1 occurrence" (editor-status-message st))
