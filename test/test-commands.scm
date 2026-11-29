@@ -521,7 +521,11 @@
     (set-cbuf-limit-type! b 'presentation)
     (set-cbuf-home-pos! b 0)
     (set-cbuf-limit-pos! b 10)
-    (run "center" b)             (test-equal "center" "    hi" (text-of b))))
+    (run "center" b)             (test-equal "center" "    hi" (text-of b)))
+  (let ([b (buf "  hi  ")])
+    (run "center" b)
+    (test-equal "center in a new buffer: between columns 0 and 79"
+                (string-append (make-string 39 #\space) "hi") (text-of b))))
 
 (test-group "standard commands: indentation, comments and case"
   (let ([b (buf "x\ny")])

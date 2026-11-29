@@ -477,7 +477,10 @@
   (let ([b (buf "   ")])
     (presentation! b)
     (cbuf-center-line! b)
-    (test-equal "blank line is emptied" "" (cbuf-text-cur b))))
+    (test-equal "blank line is emptied" "" (cbuf-text-cur b)))
+  (let ([b (buf "  hello  ")])
+    (cbuf-center-line! b #:home 0 #:limit 20)
+    (test-equal "given columns, data positioning is fine" "        hello" (cbuf-text-cur b))))
 
 (test-group "column, word, sentence and paragraph movement"
   (let ([b (buf "a日b")])

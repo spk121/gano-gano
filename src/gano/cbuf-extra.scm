@@ -1169,20 +1169,21 @@
 ;;; LINE FORMATTING (Needs undo support)
 ;;; =================================================================
 
-(define* (cbuf-center-line! cbuf #:key (undo? #t))
+(define* (cbuf-center-line! cbuf #:key (undo? #t) (home #f) (limit #f))
   "Center the current line between home and limit positions with undo support.
-   Only works if home and limit are presentation positions (not data).
-   Strips leading and trailing whitespace, then centers the content."
+   Strips leading and trailing whitespace, then centers the content.
+   The columns are HOME and LIMIT if given, else the buffer's home and
+   limit positions, which must then be presentation positions (not data)."
   
-  ;; First verify that we can center (presentation mode required)
-  (unless (eq? (cbuf-limit-type cbuf) 'presentation)
+  ;; First verify that we can center (columns given, or presentation mode)
+  (unless (or (and home limit) (eq? (cbuf-limit-type cbuf) 'presentation))
     (error "cbuf-center-line!: requires presentation-mode positioning (home/limit must be presentation positions)"))
   (cbuf-save-line-range-undo! cbuf (cbuf-line-cur cbuf) (cbuf-line-cur cbuf) undo?)
   
   ;; LIMIT-POS is the last usable column, so the line has
   ;; LIMIT-POS - HOME-POS + 1 columns.
-  (let* ([home-pos (cbuf-home-pos cbuf)]
-         [limit-pos (cbuf-limit-pos cbuf)]
+  (let* ([home-pos (or home (cbuf-home-pos cbuf))]
+         [limit-pos (or limit (cbuf-limit-pos cbuf))]
          [available-width (+ 1 (- limit-pos home-pos))]
          [current-text (cbuf-text-cur cbuf)]
          [current-sgr-list (cbuf-sgr-list-cur cbuf)])

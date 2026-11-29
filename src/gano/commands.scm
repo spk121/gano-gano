@@ -787,7 +787,13 @@
                 `(,MMAIN "^T"))
 (buffer-command "swap-char-f" "Swap this character with the one after"
                 cbuf-swap-current-and-following-grapheme!)
-(buffer-command "center"      "Center the current line" cbuf-center-line!)
+;; The buffer's home and limit (columns 0 to 79 unless changed) are
+;; taken as the columns to center between, whether or not they are
+;; presentation positions.
+(buffer-command "center"      "Center the current line"
+                (lambda (cbuf)
+                  (cbuf-center-line! cbuf #:home (cbuf-home-pos cbuf)
+                                     #:limit (cbuf-limit-pos cbuf))))
 (buffer-command "sort-lines"  "Sort the lines of the region" cbuf-sort-lines-in-region!)
 
 ;;; ---- Indentation and comments -----------------------------------
