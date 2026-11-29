@@ -1585,5 +1585,32 @@
     (cbuf-redo! cbuf)
     (test-equal "redo moves it again" '(0 4) (mark-of cbuf))))
 
+;;; A deleted region moves the mark (del-word, del-to-end, ... use it)
+
+(test-group "mark follows a deleted region"
+  (let ([cbuf (marked "abcdef" 0 0 0 5)])
+    (cbuf-delete-region! cbuf 0 1 0 3)
+    (test-equal "a mark after it moves back" '(0 3) (mark-of cbuf))
+    (test-equal "staying on its text" "f" (substring (cbuf-text-cur cbuf) 3)))
+  (let ([cbuf (marked "abcdef" 0 0 0 2)])
+    (cbuf-delete-region! cbuf 0 1 0 5)
+    (test-equal "a mark inside it goes to where it was" '(0 1) (mark-of cbuf)))
+  (let ([cbuf (marked "abcdef" 0 0 0 6)])
+    (cbuf-delete-region! cbuf 0 3 0 6)
+    (test-equal "a mark at the end of a deleted line end stays valid" '(0 3) (mark-of cbuf)))
+  (let ([cbuf (marked "abcdef" 0 0 0 1)])
+    (cbuf-delete-region! cbuf 0 3 0 5)
+    (test-equal "a mark before it stays" '(0 1) (mark-of cbuf)))
+  (let ([cbuf (marked "ab\ncd\nefgh\nij" 0 0 2 3)])
+    (cbuf-delete-region! cbuf 0 1 2 1)
+    (test-equal "a multi-line deletion brings it up" '(0 3) (mark-of cbuf))
+    (test-equal "on the same text" "h" (substring (cbuf-text-cur cbuf) 3)))
+  (let ([cbuf (marked "ab\ncd\nefgh\nij" 0 0 3 1)])
+    (cbuf-delete-region! cbuf 0 1 2 1)
+    (test-equal "a mark on a later line moves up by the lines removed" '(1 1) (mark-of cbuf)))
+  (let ([cbuf (marked "ab\ncd\nefgh\nij" 0 0 1 1)])
+    (cbuf-delete-region! cbuf 2 1 0 1)
+    (test-equal "the ends may be given either way round" '(0 1) (mark-of cbuf))))
+
 (test-end "cbuf-basic")
 

@@ -599,4 +599,39 @@
     (cbuf-goto-line! b 99)
     (test-equal "goto line clamps" 29 (cbuf-line-cur b))))
 
+;;; =================================================================
+;;; THE MARK STAYS ON ITS TEXT
+;;; =================================================================
+
+(define (marked text line x mark-line mark-x)
+  "A cbuf holding TEXT with the cursor at LINE, X and the mark at
+   MARK-LINE, MARK-X"
+  (let ([cbuf (make-cbuf #:initial-text text)])
+    (cbuf-set-y! cbuf mark-line)
+    (cbuf-set-x! cbuf mark-x 'data)
+    (cbuf-set-mark! cbuf)
+    (cbuf-set-y! cbuf line)
+    (cbuf-set-x! cbuf x 'data)
+    cbuf))
+
+(define (mark-of cbuf) (list (cbuf-mark-line cbuf) (cbuf-mark-x-data cbuf)))
+
+(test-group "deleting words or to a line end moves the mark"
+  (let ([cbuf (marked "one two three" 0 0 0 9)])
+    (cbuf-delete-word-forward! cbuf)
+    (test-equal "delete word forward" '(0 6) (mark-of cbuf)))
+  (let ([cbuf (marked "one two three" 0 7 0 9)])
+    (cbuf-delete-word-backward! cbuf)
+    (test-equal "delete word backward" '(0 6) (mark-of cbuf)))
+  (let ([cbuf (marked "one two three" 0 4 0 9)])
+    (cbuf-delete-to-beginning-of-line! cbuf)
+    (test-equal "delete to the start of the line" '(0 5) (mark-of cbuf)))
+  (let ([cbuf (marked "one two three" 0 4 0 9)])
+    (cbuf-delete-to-end-of-line! cbuf)
+    (test-equal "delete to the end of the line, over the mark: it stays valid" '(0 4)
+                (mark-of cbuf)))
+  (let ([cbuf (marked "one two three" 0 9 0 13)])
+    (cbuf-delete-to-beginning-of-line! cbuf)
+    (test-equal "a mark at the end of the line" '(0 4) (mark-of cbuf))))
+
 (test-end "cbuf-standard")

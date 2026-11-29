@@ -1270,6 +1270,7 @@
              ;; Update the line
              (cbuf-restore-line-metrics! cbuf start-line new-metrics)
              (set-cbuf-modified?! cbuf #t)
+             (shift-mark-for-deletion! cbuf start-line start-x-data end-line end-x-data)
              
              ;; Position cursor at start of deletion
              (cbuf-set-y! cbuf start-line)
@@ -1277,7 +1278,8 @@
     
     ;; Multi-line deletion
     [else
-     (cbuf-delete-multiline-region-internal! cbuf start-line start-x-data end-line end-x-data)]))
+     (cbuf-delete-multiline-region-internal! cbuf start-line start-x-data end-line end-x-data)
+     (shift-mark-for-deletion! cbuf start-line start-x-data end-line end-x-data)]))
 
 (define (cbuf-delete-multiline-region-internal! cbuf start-line start-x-data end-line end-x-data)
   "Internal helper for multi-line region deletion (no additional undo save)"
