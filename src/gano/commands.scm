@@ -649,13 +649,14 @@
 (buffer-command "line-end"    "Go to the end of the line" cbuf-end-of-line!
                 `(,MMAIN "^E" "end"))
 (buffer-command "home"        "Go to the line's home position" cbuf-goto-home!
-                `(,MMAIN "home"))
-(buffer-command "limit"       "Go to the line's limit position" cbuf-goto-limit!)
+                `(,MMAIN "home" "^K g h"))
+(buffer-command "limit"       "Go to the line's limit position" cbuf-goto-limit!
+                `(,MMAIN "^K g m"))
 (buffer-command "first-line"  "Go to the first line of the file" cbuf-beginning-of-buffer!
-                `(,MMAIN "A-\\" "C-home")
+                `(,MMAIN "A-\\" "C-home" "^K g t")
                 `(,MSEARCH "^Y") `(,MREPLACE "^Y") `(,MREPLACEWITH "^Y") `(,MGOTOLINE "^Y"))
 (buffer-command "last-line"   "Go to the last line of the file" cbuf-end-of-buffer!
-                `(,MMAIN "A-/" "C-end")
+                `(,MMAIN "A-/" "C-end" "^K g b")
                 `(,MSEARCH "^V") `(,MREPLACE "^V") `(,MREPLACEWITH "^V") `(,MGOTOLINE "^V"))
 (buffer-command "page-up"     "Go up one screenful" cbuf-page-up!
                 `(,MMAIN "pageup" "^Y"))
@@ -664,16 +665,19 @@
 (asking-command "goto-line"   "Go to a line number"
                 (list (ask 'integer "Enter line number" #:mode MGOTOLINE))
                 (lambda (cbuf line) (cbuf-goto-line! cbuf (- line 1)))
-                `(,MMAIN "^_" "A-g"))
+                `(,MMAIN "^_" "A-g" "^K g l"))
 (asking-command "goto-col"    "Go to a column number"
                 (list (ask 'integer "Enter column number" #:mode MGOTOLINE))
-                (lambda (cbuf column) (cbuf-move-to-column! cbuf (- column 1))))
+                (lambda (cbuf column) (cbuf-move-to-column! cbuf (- column 1)))
+                `(,MMAIN "^K g c"))
 (asking-command "set-line"    "Go to a line, keeping the column"
                 (list (ask 'integer "Enter line number" #:mode MGOTOLINE))
-                (lambda (cbuf line) (cbuf-set-y! cbuf (- line 1))))
+                (lambda (cbuf line) (cbuf-set-y! cbuf (- line 1)))
+                `(,MMAIN "^K g k"))
 (asking-command "set-index"   "Go to a character index on the line"
                 (list (ask 'integer "Enter character index (from 0)" #:mode MGOTOLINE))
-                (lambda (cbuf index) (cbuf-set-x! cbuf index 'index)))
+                (lambda (cbuf index) (cbuf-set-x! cbuf index 'index))
+                `(,MMAIN "^K g i"))
 
 ;;; ---- Moving by word, sentence and paragraph ---------------------
 
@@ -681,10 +685,14 @@
                 `(,MMAIN "C-right" "A-f"))
 (buffer-command "prev-word"   "Go to the start of the previous word" cbuf-backward-word!
                 `(,MMAIN "C-left" "A-b"))
-(buffer-command "word-start"  "Go to the start of this word" cbuf-beginning-of-word!)
-(buffer-command "word-end"    "Go to the end of this word" cbuf-end-of-word!)
-(buffer-command "next-sent"   "Go to the start of the next sentence" cbuf-forward-sentence!)
-(buffer-command "prev-sent"   "Go to the start of this sentence" cbuf-backward-sentence!)
+(buffer-command "word-start"  "Go to the start of this word" cbuf-beginning-of-word!
+                `(,MMAIN "^K g a"))
+(buffer-command "word-end"    "Go to the end of this word" cbuf-end-of-word!
+                `(,MMAIN "^K g e"))
+(buffer-command "next-sent"   "Go to the start of the next sentence" cbuf-forward-sentence!
+                `(,MMAIN "^K g n"))
+(buffer-command "prev-sent"   "Go to the start of this sentence" cbuf-backward-sentence!
+                `(,MMAIN "^K g p"))
 (buffer-command "next-para"   "Go to the end of the paragraph" cbuf-forward-paragraph!
                 `(,MMAIN "C-down" "A-)"))
 (buffer-command "prev-para"   "Go to the start of the paragraph" cbuf-backward-paragraph!

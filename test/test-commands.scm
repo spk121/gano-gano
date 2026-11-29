@@ -740,4 +740,9 @@
   (check-group "^K d" '(("l" "del-line") ("w" "del-word") ("b" "del-word-bk") ("e" "del-to-end")
                         ("a" "del-to-bol") ("r" "del-region") ("c" "clear"))))
 
+(test-group "^K g: going to places"
+  (check-group "^K g" '(("l" "goto-line") ("c" "goto-col") ("k" "set-line") ("i" "set-index")
+                        ("h" "home") ("m" "limit") ("a" "word-start") ("e" "word-end")
+                        ("n" "next-sent") ("p" "prev-sent") ("t" "first-line") ("b" "last-line"))))
+
 (test-end "commands")

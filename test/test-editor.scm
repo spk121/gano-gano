@@ -1568,6 +1568,22 @@
     (test-equal "and clears it (keeping the final newline)" "\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K g goes to places"
+  (let ([st (open-editor "one two\nthree\nfour\n")])
+    (type! st '(ctrl . #\k) "g" "b")
+    (test-equal "^K g b to the last line" 2 (car (cursor st)))
+    (type! st '(ctrl . #\k) "g" "t")
+    (test-equal "^K g t to the first" '(0 0) (cursor st))
+    (type! st '(ctrl . #\k) "g" "e")
+    (test-equal "^K g e to the end of the word" '(0 3) (cursor st))
+    (type! st '(ctrl . #\k) "g" "l")
+    (test-eq "^K g l asks for a line number" MGOTOLINE (editor-mode st))
+    (type! st "2" 'enter)
+    (test-equal "and goes there" '(1 0) (cursor st))
+    (type! st '(ctrl . #\k) "g" "c" "3" 'enter)
+    (test-equal "^K g c to a column" '(1 2) (cursor st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

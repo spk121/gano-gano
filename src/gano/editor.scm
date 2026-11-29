@@ -936,7 +936,7 @@
     (editor-command "search"    "Search forward for text, wrapping" cmd-search "^W" "F6")
     (editor-command "search-back" "Search backward for text, wrapping"
                     (lambda (state) (cmd-search state #t)) "A-q")
-    (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g")
+    (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g" "^K g l")
     (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9")
     (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
     (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
