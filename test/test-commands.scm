@@ -748,4 +748,7 @@
 (test-group "^K v: viewing"
   (check-group "^K v" '(("c" "view-cursor") ("p" "view-page") ("f" "view-fwd") ("b" "view-back"))))
 
+(test-group "^K c: case"
+  (check-group "^K c" '(("u" "upcase") ("l" "downcase") ("c" "capitalize") ("t" "titlecase"))))
+
 (test-end "commands")

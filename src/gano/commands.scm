@@ -929,10 +929,14 @@
 (buffer-command "normalize"   "Toggle the line between NFC and NFD"
                 cbuf-toggle-line-normalization!
                 `(,MMAIN "^K n"))         ; n for normalization
-(buffer-command "upcase"      "Make the region upper case" cbuf-upcase-region!)
-(buffer-command "downcase"    "Make the region lower case" cbuf-downcase-region!)
-(buffer-command "capitalize"  "Capitalize the region" cbuf-capitalize-region!)
-(buffer-command "titlecase"   "Make the region title case" cbuf-titlecase-region!)
+(buffer-command "upcase"      "Make the region upper case" cbuf-upcase-region!
+                `(,MMAIN "^K c u"))
+(buffer-command "downcase"    "Make the region lower case" cbuf-downcase-region!
+                `(,MMAIN "^K c l"))
+(buffer-command "capitalize"  "Capitalize the region" cbuf-capitalize-region!
+                `(,MMAIN "^K c c"))
+(buffer-command "titlecase"   "Make the region title case" cbuf-titlecase-region!
+                `(,MMAIN "^K c t"))
 
 ;;; ---- Whitespace -------------------------------------------------
 

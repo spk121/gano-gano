@@ -1590,6 +1590,14 @@
     (test-eq "^K v p asks for a page number" MGOTOLINE (editor-mode st))
     (delete-file (editor-filename st))))
 
+(test-group "^K c: case"
+  (let ([st (open-editor "one two\n")])
+    (type! st 'right '(ctrl . #\k) "s" "w" '(ctrl . #\k) "c" "u")
+    (test-equal "^K c u makes the selection upper case" "ONE two\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "s" "a" '(ctrl . #\k) "c" "l")
+    (test-equal "^K c l lower case" "one two\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
