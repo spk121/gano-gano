@@ -28,6 +28,12 @@
 ;;; "pagedown") and stored under key-binding-name, which makes an Alt
 ;;; letter case-insensitive: "A-u" also covers Alt+U, as in nano.
 ;;;
+;;; A shortcut can also be the introducer ^K followed by a letter,
+;;; written "^K n" (and also case-insensitive): the editor waits for
+;;; the letter after ^K.  There is just the one introducer, and only
+;;; letters follow it; this is not a general facility for key
+;;; sequences.
+;;;
 ;;; The modes and the idea of keeping functions and their shortcuts in
 ;;; one table come from nano (see attic/module/gano/global.scm).
 ;;;
@@ -104,6 +110,8 @@
 
     ;; Shortcut keys
     key-binding-name
+    introducer
+    introduced-binding-name
 
     ;; The standard table
     standard-commands))
@@ -205,10 +213,38 @@
 ;;; SHORTCUT KEYS
 ;;; =================================================================
 
+(define introducer "^K")
+
+(define (introduced-binding-name key)
+  "The name the shortcut ^K KEY is stored under, KEY being the key (or
+   key string) typed after the introducer: \"^K n\" for n or N.  #f if
+   KEY is not a plain letter, which is all that can follow ^K."
+  (let ([key (if (string? key) (string->key key) key)])
+    (and (key-char key)
+         (not (key-modifier? key))
+         (char<? (key-char key) #\x80)
+         (char-alphabetic? (key-char key))
+         (string-append introducer " " (string (char-downcase (key-char key)))))))
+
+(define (sequence-binding-name str)
+  "The canonical name of a shortcut written \"^K <letter>\", or #f"
+  (let ([parts (string-split str #\space)])
+    (and (= (length parts) 2)
+         (string=? (car parts) introducer)
+         (valid-key-string? (cadr parts))
+         (introduced-binding-name (cadr parts)))))
+
 (define (key-binding-name key)
   "The canonical name a shortcut KEY (a key or a key string) is stored
    under.  An Alt letter is case-insensitive, so Alt+U is stored as
-   \"A-u\"."
+   \"A-u\".  A string \"^K <letter>\" names the introducer followed by
+   that letter (see introduced-binding-name)."
+  (if (and (string? key) (string-index key #\space))
+      (or (sequence-binding-name key)
+          (error "a key sequence must be ^K and a letter" key))
+      (single-key-binding-name key)))
+
+(define (single-key-binding-name key)
   (let ([key (if (string? key) (string->key key) key)])
     (key->string
      (if (and (key-alt? key) (key-char key) (not (key-ctrl? key)))
@@ -260,7 +296,10 @@
                   (unless (mode? mode)
                     (error "command has an unknown mode" name mode))
                   (let ([names (map (lambda (k)
-                                      (unless (and (string? k) (valid-key-string? k))
+                                      (unless (and (string? k)
+                                                   (if (string-index k #\space)
+                                                       (sequence-binding-name k)
+                                                       (valid-key-string? k)))
                                         (error "command has an invalid shortcut" name k))
                                       (key-binding-name k))
                                     keys)])
@@ -400,9 +439,11 @@
   "The command called NAME, or #f"
   (hash-ref (table-by-name table) name #f))
 
-(define (command-table-key-ref table mode key)
-  "The command KEY (a key or key string) runs in MODE, or #f"
-  (hash-ref (table-by-key table) (cons mode (key-binding-name key)) #f))
+(define* (command-table-key-ref table mode key #:optional (introduced? #f))
+  "The command KEY (a key or key string) runs in MODE, or #f.  With
+   INTRODUCED? true, the command ^K KEY runs (#f if KEY is not a letter)."
+  (let ([name (if introduced? (introduced-binding-name key) (key-binding-name key))])
+    (and name (hash-ref (table-by-key table) (cons mode name) #f))))
 
 (define* (command-table-commands table #:optional mode)
   "TABLE's commands in the order added; only those available in MODE if
@@ -733,7 +774,7 @@
                 `(,MMAIN "^U"))
 (buffer-command "paste-prev"  "Paste the previously cut text" cbuf-paste-previous!)
 (buffer-command "cut-line"    "Cut the current line" cbuf-cut-line!
-                `(,MMAIN "^K"))
+                `(,MMAIN "F9"))           ; F9, as in nano: ^K is the introducer
 (buffer-command "copy-line"   "Copy the current line" cbuf-copy-line!)
 (buffer-command "cut-word"    "Cut the word at the cursor" cbuf-cut-word!)
 (buffer-command "copy-word"   "Copy the word at the cursor" cbuf-copy-word!)

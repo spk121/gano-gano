@@ -24,7 +24,10 @@
 ;;; standard commands of the same names: saving and exiting; versions
 ;;; of search, go to line, cut, paste, undo and redo that know about the
 ;;; editor's state; the prompt keys (accept, cancel, ...); and A-x, which
-;;; runs any main-mode command by name.  A command that needs input from
+;;; runs any main-mode command by name.  While editing, ^K is an
+;;; introducer: the key after it (a letter) picks the command, as
+;;; "^K n" in the table; ^G, Space or Enter after ^K cancels it.
+;;; A command that needs input from
 ;;; the user gets it through prompts in the status line before it runs.
 ;;; Printable characters and Tab that no command is bound to are typed
 ;;; directly, into the text or into the open prompt.
@@ -115,7 +118,7 @@
   (%make-editor-state cbuf frame filename width height quit? status-message
                       prompt typing-run saved-undo-top last-command
                       clipboard last-search base-mode help bad-utf-8-file
-                      emergency-file)
+                      emergency-file introduced?)
   editor-state?
   (cbuf editor-cbuf set-editor-cbuf!)
   (frame editor-frame set-editor-frame!)
@@ -146,7 +149,9 @@
   (bad-utf-8-file editor-bad-utf-8-file set-editor-bad-utf-8-file!)
   ;; Where emergency-save! put the unsaved changes: a file name, 'failed
   ;; if it could not write them, or #f if it has not been called for
-  (emergency-file editor-emergency-file set-editor-emergency-file!))
+  (emergency-file editor-emergency-file set-editor-emergency-file!)
+  ;; Has ^K been typed, so that the next key picks a ^K command?
+  (introduced? editor-introduced? set-editor-introduced?!))
 
 (define (text-area-height height)
   (max 1 (- height reserved-rows)))
@@ -159,7 +164,7 @@
                                    (make-frame width (text-area-height height))
                                    filename width height #f ""
                                    #f #f (undo-top cbuf) #f "" "" MMAIN #f
-                                   (and (not valid-utf-8?) filename) #f)])
+                                   (and (not valid-utf-8?) filename) #f #f)])
     (set-cbuf-form-size! cbuf (text-area-height height))   ; page size
     state))
 
@@ -807,7 +812,8 @@
      (append
       (list "gano help"
             ""
-            "^ means Ctrl and A- means Alt.  A-x runs any command by name, and"
+            "^ means Ctrl and A- means Alt; ^K n means ^K and then n (^G, Space"
+            "or Enter after ^K cancels it).  A-x runs any command by name, and"
             "Tab completes the name.  Close this help with ^G, ^X or q."
             ""
             "Editing"
@@ -929,13 +935,19 @@
     (editor-command "search-back" "Search backward for text, wrapping"
                     (lambda (state) (cmd-search state #t)) "A-q")
     (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g")
-    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "^K")
+    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9")
     (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
     (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
     (editor-command "undo"      "Undo the last change" cmd-undo "A-u")
     (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e")
     (jump-command "first-line" cbuf-beginning-of-buffer!)
     (jump-command "last-line" cbuf-end-of-buffer!))))
+
+;; ^K is the introducer while editing, so nothing can be bound to it
+;; alone there (it would never run).
+(when (command-table-key-ref editor-commands MMAIN introducer)
+  (error "^K is the introducer, but a main-mode command is bound to it"
+         (command-name (command-table-key-ref editor-commands MMAIN introducer))))
 
 (define (command-context state)
   "What commands act on: the help text while it is shown, else the buffer"
@@ -1040,26 +1052,49 @@
       (prompt-type! state (or (key-char key) #\tab))]
      [else #f])))                       ; ignore anything else
 
+(define (run-key-command! state command)
+  "Run COMMAND, which a key (or ^K and a key) is bound to"
+  (let ([name (command-name command)])
+    (unless (screen-only? name)
+      (set-editor-typing-run! state #f))
+    (execute-command! state command)
+    ;; Running a command by name counts as running that command
+    (unless (or (equal? name "command") (screen-only? name))
+      (set-editor-last-command! state name))))
+
+(define (handle-introduced-key state key)
+  "The key typed after ^K: a letter runs the command bound to ^K and it;
+   ^G, Space or Enter cancels"
+  (cond
+   [(or (key-is? key "^G") (key-is? key "space") (key-is? key "enter"))
+    (set-editor-status-message! state "")]
+   [(command-table-key-ref editor-commands (editor-mode state) key #t)
+    => (lambda (command) (run-key-command! state command))]
+   [else
+    (set-editor-typing-run! state #f)
+    (message! state "Unknown key: ^K ~a" (key->string key))
+    (set-editor-last-command! state #f)]))
+
 (define (handle-key state key)
   "Update STATE in response to KEY.  Returns STATE."
   (cond
    [(eq? (key-symbol key) 'eof)           ; input closed: nothing more to do
+    (set-editor-introduced?! state #f)
     (when (editor-prompt state) (cancel-prompt! state))
     (emergency-save! state)               ; keep the unsaved changes
     (cmd-force-quit state)]
    [(editor-prompt state)
     (handle-prompt-key state key)]
+   [(editor-introduced? state)
+    (set-editor-introduced?! state #f)
+    (handle-introduced-key state key)]
+   [(and (eq? (editor-mode state) MMAIN) (key-is? key introducer))
+    (set-editor-introduced?! state #t)
+    (message! state "^K")]
    ;; A key bound to a command runs it, even one that would type a
    ;; character, so that every shortcut the help lists works.
    [(command-table-key-ref editor-commands (editor-mode state) key)
-    => (lambda (command)
-         (let ([name (command-name command)])
-           (unless (screen-only? name)
-             (set-editor-typing-run! state #f))
-           (execute-command! state command)
-           ;; Running a command by name counts as running that command
-           (unless (or (equal? name "command") (screen-only? name))
-             (set-editor-last-command! state name))))]
+    => (lambda (command) (run-key-command! state command))]
    [(and (eq? (editor-mode state) MMAIN)
          (or (insertable-char? key) (key-is? key "tab")))
     (cmd-insert-char state (or (key-char key) #\tab))

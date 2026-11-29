@@ -271,7 +271,7 @@
   (for-each (lambda (k+name)
               (let ([c (command-table-key-ref standard-commands MMAIN (car k+name))])
                 (test-equal (car k+name) (cadr k+name) (and c (command-name c)))))
-            '(("^K" "cut-line") ("^U" "paste") ("A-u" "undo") ("A-U" "undo") ("A-e" "redo")
+            '(("F9" "cut-line") ("^U" "paste") ("A-u" "undo") ("A-U" "undo") ("A-e" "redo")
               ("^W" "search") ("^\\" "replace") ("^_" "goto-line") ("A-g" "goto-line")
               ("^A" "line-start") ("^E" "line-end") ("^Y" "page-up") ("^V" "page-down")
               ("up" "prev-line") ("down" "next-line") ("left" "back") ("right" "forward")
@@ -678,5 +678,22 @@
     (set-cbuf-modified?! b #f)
     (run "final-nl" b "always-add")
     (test-assert "one that changes nothing leaves it unmodified" (not (cbuf-modified? b)))))
+
+(test-group "^K and a letter"
+  (let ([c (make-command "kn" "h" noop #:modes `((,MMAIN "^K n" "^K Q")))])
+    (test-equal "stored by name, the letter in lower case" '("^K n" "^K q")
+                (command-shortcuts c MMAIN))
+    (let ([t (make-command-table)])
+      (command-table-add! t c)
+      (test-eq "found from the key typed after ^K" c
+               (command-table-key-ref t MMAIN (make-key #:char #\n) #t))
+      (test-eq "in either case" c (command-table-key-ref t MMAIN (make-key #:char #\N) #t))
+      (test-eq "but not from the key alone" #f (command-table-key-ref t MMAIN "n"))
+      (test-eq "a key that is not a letter finds nothing" #f
+               (command-table-key-ref t MMAIN (make-key #:char #\n #:ctrl? #t) #t))))
+  (for-each (lambda (bad)
+              (test-error (format #f "~s is refused" bad) #t
+                          (make-command "kx" "h" noop #:modes `((,MMAIN ,bad)))))
+            '("^K nn" "^X n" "^K ^N" "^K 1" "^K n m" "^K enter")))
 
 (test-end "commands")
