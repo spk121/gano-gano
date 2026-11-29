@@ -73,6 +73,8 @@
             load-buffer
             read-buffer
             editor-bad-utf-8-file
+            editor-emergency-file
+            emergency-save!
             save-buffer
             handle-key
             editor-resize!
@@ -112,7 +114,8 @@
 (define-record-type <editor-state>
   (%make-editor-state cbuf frame filename width height quit? status-message
                       prompt typing-run saved-undo-top last-command
-                      clipboard last-search base-mode help bad-utf-8-file)
+                      clipboard last-search base-mode help bad-utf-8-file
+                      emergency-file)
   editor-state?
   (cbuf editor-cbuf set-editor-cbuf!)
   (frame editor-frame set-editor-frame!)
@@ -140,7 +143,10 @@
   (help editor-help set-editor-help!)
   ;; The name of the file if it was not valid UTF-8 when read (its bad
   ;; bytes became U+FFFD, so saving over it changes them), else #f
-  (bad-utf-8-file editor-bad-utf-8-file set-editor-bad-utf-8-file!))
+  (bad-utf-8-file editor-bad-utf-8-file set-editor-bad-utf-8-file!)
+  ;; Where emergency-save! put the unsaved changes: a file name, 'failed
+  ;; if it could not write them, or #f if it has not been called for
+  (emergency-file editor-emergency-file set-editor-emergency-file!))
 
 (define (text-area-height height)
   (max 1 (- height reserved-rows)))
@@ -153,7 +159,7 @@
                                    (make-frame width (text-area-height height))
                                    filename width height #f ""
                                    #f #f (undo-top cbuf) #f "" "" MMAIN #f
-                                   (and (not valid-utf-8?) filename))])
+                                   (and (not valid-utf-8?) filename) #f)])
     (set-cbuf-form-size! cbuf (text-area-height height))   ; page size
     state))
 
@@ -257,6 +263,33 @@
       (message! state "Error writing ~a: ~a" (editor-filename state)
                 (strerror (system-error-errno (cons key args))))
       #f)))
+
+(define (emergency-save-name filename)
+  "A file name for unsaved changes to FILENAME (#f for a new buffer)
+   that is not taken: FILE.save, else FILE.save.1, FILE.save.2, ..."
+  (let ([base (string-append (or filename "gano") ".save")])
+    (let loop ([n 0])
+      (let ([name (if (zero? n) base (format #f "~a.~d" base n))])
+        (if (file-exists? name) (loop (+ n 1)) name)))))
+
+(define (emergency-save! state)
+  "If the buffer has unsaved changes, write them to a new FILE.save (as
+   nano does) when the editor must stop without asking: its input has
+   closed, it was told to hang up or terminate, or it failed.  Records
+   and returns the file written, 'failed, or #f if nothing needed
+   saving."
+  (let ([result
+         (and (editor-modified? state)
+              (catch #t
+                (lambda ()
+                  (let ([name (emergency-save-name (editor-filename state))])
+                    (call-with-output-file name
+                      (lambda (port) (put-string port (cbuf->text (editor-cbuf state))))
+                      #:encoding "UTF-8")
+                    name))
+                (lambda _ 'failed)))])
+    (set-editor-emergency-file! state result)
+    result))
 
 ;;; =================================================================
 ;;; PROMPTS
@@ -570,13 +603,17 @@
 
 ;; --- Editing ---
 
+(define line-break-chars '(#\newline #\return #\x2028 #\x2029))
+
 (define (cmd-insert-char state char)
   "Insert CHAR.  Continuing a run of typing (no other key since, cursor
    where the run left it) adds to the run's undo step; whitespace ends
-   the run."
+   the run.  A line break (LS and PS can be typed) is its own undo step:
+   the run's step only restores the line the run began on."
   (let* ([cbuf (editor-cbuf state)]
-         [continue? (equal? (editor-typing-run state)
-                            (cons (cbuf-line-cur cbuf) (cbuf-x-data cbuf)))])
+         [continue? (and (not (memv char line-break-chars))
+                         (equal? (editor-typing-run state)
+                                 (cons (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))])
     (cbuf-insert-char! cbuf char #:undo? (not continue?))
     (set-editor-typing-run! state
                             (and (not (char-whitespace? char))
@@ -800,14 +837,28 @@
 
 (define (run-in-editor! state command values)
   "Run COMMAND with the input VALUES, reporting an error in the status
-   line rather than letting it end the editor"
-  (catch #t
-    (lambda ()
-      (let ([message (command-result-message
-                      command (apply run-command command (command-context state) values))])
-        (when message (message! state "~a" message))))
-    (lambda (key . args)
-      (message! state "~a: ~a" (command-name command) (error-text key args)))))
+   line rather than letting it end the editor.
+
+   The editor has one clipboard.  The standard commands (cut, copy-word,
+   paste-prev, ...) use the buffer's cut buffer, so it is given the
+   clipboard's text first, and what one of them cuts or copies there
+   becomes the clipboard (unless the command set the clipboard itself,
+   as ^K does)."
+  (let* ([cbuf (editor-cbuf state)]
+         [clipboard (editor-clipboard state)]
+         [cut-buffer (if (string-null? clipboard) '() (list clipboard))])
+    (set-cbuf-cut-buffer! cbuf cut-buffer)
+    (catch #t
+      (lambda ()
+        (let ([message (command-result-message
+                        command (apply run-command command (command-context state) values))])
+          (when message (message! state "~a" message))))
+      (lambda (key . args)
+        (message! state "~a: ~a" (command-name command) (error-text key args))))
+    (let ([after (cbuf-cut-buffer cbuf)])
+      (when (and (eq? (editor-clipboard state) clipboard)
+                 (not (eq? after cut-buffer)))
+        (set-editor-clipboard! state (if (pair? after) (car after) ""))))))
 
 (define (input-label input)
   (let ([prompt (command-input-prompt input)])
@@ -833,8 +884,8 @@
     [else (format #f "Cannot ask for ~a" (command-input-kind input))]))
 
 (define (execute-command! state command)
-  "Ask for COMMAND's inputs one by one, then run it.  An empty answer
-   or ^C cancels it."
+  "Ask for COMMAND's inputs one by one, then run it.  ^C cancels it, and
+   so does an empty answer unless the input allows one."
   (let ask ([inputs (command-inputs command)] [values '()])
     (if (null? inputs)
         (run-in-editor! state command (reverse values))
@@ -844,7 +895,8 @@
                            (lambda (state yes?) (ask (cdr inputs) (cons yes? values))))
               (ask-text! state (input-label input) ""
                          (lambda (state answer)
-                           (if (string-null? answer)
+                           (if (and (string-null? answer)
+                                    (not (command-input-empty-ok? input)))
                                (message! state "Cancelled")
                                (let ([parsed (parse-input input answer)])
                                  (if (string? parsed)
@@ -871,6 +923,7 @@
   (cond
    [(eq? (key-symbol key) 'eof)           ; input closed: nothing more to do
     (when (editor-prompt state) (cancel-prompt! state))
+    (emergency-save! state)               ; keep the unsaved changes
     (cmd-force-quit state)]
    [(editor-prompt state)
     (handle-prompt-key state key)]
@@ -1093,17 +1146,25 @@
         (lambda _ #f))))                 ; EINTR: let the caller look again
 
 (define (main-loop state)
-  ;; SIGWINCH only sets a flag; the loop notices it between waits.
-  (let ([old-handler (sigaction SIGWINCH)]
+  ;; The signal handlers only set flags; the loop notices them between
+  ;; waits.  SIGHUP (the terminal went away) and SIGTERM end the editor
+  ;; as the end of input does, keeping any unsaved changes.
+  (let ([old-handlers (map (lambda (sig) (cons sig (sigaction sig)))
+                           (list SIGWINCH SIGHUP SIGTERM))]
         [resized? #f]
+        [stop? #f]
         [port (current-input-port)])
     (dynamic-wind
       (lambda ()
-        (sigaction SIGWINCH (lambda (sig) (set! resized? #t))))
+        (sigaction SIGWINCH (lambda (sig) (set! resized? #t)))
+        (sigaction SIGHUP (lambda (sig) (set! stop? #t)))
+        (sigaction SIGTERM (lambda (sig) (set! stop? #t))))
       (lambda ()
         (redraw-screen)                 ; nothing of ours is on it yet
         (draw state)
         (let loop ()
+          (when stop?
+            (handle-key state (make-key #:symbol 'eof)))
           (unless (editor-quit? state)
             (when resized?
               (set! resized? #f)
@@ -1120,7 +1181,8 @@
                   (draw state))))
             (loop))))
       (lambda ()
-        (sigaction SIGWINCH (car old-handler) (cdr old-handler))))))
+        (for-each (lambda (old) (sigaction (car old) (cadr old) (cddr old)))
+                  old-handlers)))))
 
 (define (usage port program)
   (format port "Usage: ~a [FILE]~%~%" program)
@@ -1208,17 +1270,14 @@
                (force-output)))))
         (when failure
           (format (current-error-port) "~a: internal error: ~s~%" program failure)
-          (when (editor-modified? state)
-            ;; Like nano, keep the user's work in FILE.save.
-            (let ([backup (string-append (or filename "gano") ".save")])
-              (catch #t
-                (lambda ()
-                  (call-with-output-file backup
-                    (lambda (port) (put-string port (cbuf->text (editor-cbuf state))))
-                    #:encoding "UTF-8")
-                  (format (current-error-port) "~a: unsaved changes written to ~a~%"
-                          program backup))
-                (lambda _
-                  (format (current-error-port) "~a: could not write ~a; unsaved changes lost~%"
-                          program backup)))))
-          (exit 1))))))
+          ;; Like nano, keep the user's work in FILE.save.
+          (unless (editor-emergency-file state)
+            (emergency-save! state)))
+        (match (editor-emergency-file state)
+          [#f #f]
+          ['failed
+           (format (current-error-port) "~a: could not write unsaved changes; they are lost~%"
+                   program)]
+          [backup
+           (format (current-error-port) "~a: unsaved changes written to ~a~%" program backup)])
+        (when failure (exit 1))))))

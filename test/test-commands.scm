@@ -65,7 +65,13 @@
   (test-error "choice without choices" #t (make-command-input 'choice "Pick"))
   (test-error "choices not strings" #t (make-command-input 'choice "Pick" #:choices '(a)))
   (test-error "choices on a non-choice" #t
-              (make-command-input 'string "Pick" #:choices '("a"))))
+              (make-command-input 'string "Pick" #:choices '("a")))
+  (test-assert "an empty answer cancels by default"
+               (not (command-input-empty-ok? (make-command-input 'string "S"))))
+  (test-assert "a string input can take an empty answer"
+               (command-input-empty-ok? (make-command-input 'string "S" #:empty-ok? #t)))
+  (test-error "only a string input can be empty" #t
+              (make-command-input 'integer "N" #:empty-ok? #t)))
 
 ;;; ---------------------------------------------------------------
 (test-group "make-command"
@@ -298,6 +304,11 @@
     (test-equal "final-nl offers the policies" '("always-add" "never-add" "preserve")
                 (command-input-choices (car (command-inputs (std "final-nl")))))
     (test-assert "motion needs nothing" (not (command-needs-input? (std "forward"))))
+    (let ([empty-ok (lambda (name) (map command-input-empty-ok? (command-inputs (std name))))])
+      (test-equal "a replacement may be empty, the search may not" '(#f #t) (empty-ok "replace"))
+      (test-equal "replace-sel too" '(#f #t) (empty-ok "replace-sel"))
+      (test-equal "replace-all too" '(#f #t #f) (empty-ok "replace-all"))
+      (test-equal "a search may not be empty" '(#f) (empty-ok "search")))
     (let ([modes (lambda (name) (map command-input-mode (command-inputs (std name))))])
       (test-equal "search asks in search mode" (list MSEARCH) (modes "search"))
       (test-equal "replace asks in the replace modes" (list MREPLACE MREPLACEWITH) (modes "replace"))

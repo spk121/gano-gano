@@ -62,6 +62,7 @@
     command-input-prompt
     command-input-choices
     command-input-mode
+    command-input-empty-ok?
     input-kinds
 
     ;; Commands
@@ -153,19 +154,25 @@
 ;; Each input also names the mode the editor is in while asking for it,
 ;; which decides what keys do at that prompt: MYESNO for a yes-no input,
 ;; one of text-prompt-modes for the others (MPROMPT unless given).
+;;
+;; An empty answer to a text prompt normally cancels the command; a
+;; string input made with #:empty-ok? #t takes it as the empty string
+;; instead (a replacement of nothing, say).
 (define input-kinds '(yes-no string integer char choice))
 
 (define-record-type <command-input>
-  (%make-command-input kind prompt choices mode)
+  (%make-command-input kind prompt choices mode empty-ok?)
   command-input?
   (kind command-input-kind)
   (prompt command-input-prompt)
   (choices command-input-choices)
-  (mode command-input-mode))
+  (mode command-input-mode)
+  (empty-ok? command-input-empty-ok?))
 
-(define* (make-command-input kind prompt #:key (choices '()) (mode #f))
+(define* (make-command-input kind prompt #:key (choices '()) (mode #f) (empty-ok? #f))
   "An input of KIND (one of input-kinds) asked for with PROMPT in MODE.
-   A 'choice input lists its CHOICES (strings)."
+   A 'choice input lists its CHOICES (strings).  EMPTY-OK? #t lets a
+   'string input be answered with nothing rather than cancelling."
   (unless (memq kind input-kinds)
     (error "make-command-input: unknown input kind" kind))
   (unless (and (string? prompt) (not (string-null? prompt)))
@@ -175,13 +182,15 @@
         (error "make-command-input: a choice needs a list of strings" choices))
       (unless (null? choices)
         (error "make-command-input: only a choice has choices" kind)))
+  (when (and empty-ok? (not (eq? kind 'string)))
+    (error "make-command-input: only a string input can be empty" kind))
   (let ([mode (or mode (if (eq? kind 'yes-no) MYESNO MPROMPT))])
     (if (eq? kind 'yes-no)
         (unless (eq? mode MYESNO)
           (error "make-command-input: a yes-no input is asked in MYESNO" mode))
         (unless (memq mode text-prompt-modes)
           (error "make-command-input: not a text prompt mode" mode)))
-    (%make-command-input kind prompt choices mode)))
+    (%make-command-input kind prompt choices mode (and empty-ok? #t))))
 
 (define (input-value-ok? input value)
   (case (command-input-kind input)
@@ -544,8 +553,8 @@
                  #:inputs inputs
                  #:modes (if (null? modes) (list MMAIN) modes))))
 
-(define* (ask kind prompt #:key (mode #f) (choices '()))
-  (make-command-input kind prompt #:mode mode #:choices choices))
+(define* (ask kind prompt #:key (mode #f) (choices '()) (empty-ok? #f))
+  (make-command-input kind prompt #:mode mode #:choices choices #:empty-ok? empty-ok?))
 
 
 ;;; ---- Moving by character, line and page -------------------------
@@ -747,16 +756,16 @@
                   (cbuf-search-forward! cbuf pattern #:whole-word? #t)))
 (asking-command "replace"     "Replace the next match of some text"
                 (list (ask 'string "Search (to replace)" #:mode MREPLACE)
-                      (ask 'string "Replace with" #:mode MREPLACEWITH))
+                      (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t))
                 replace-next!
                 `(,MMAIN "^\\" "A-R"))
 (asking-command "replace-sel" "Replace the selection if it matches"
                 (list (ask 'string "Replace the selection if it is" #:mode MREPLACE)
-                      (ask 'string "Replace with" #:mode MREPLACEWITH))
+                      (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t))
                 cbuf-search-replace!)
 (asking-command "replace-all" "Replace every match of some text"
                 (list (ask 'string "Search (to replace all)" #:mode MREPLACE)
-                      (ask 'string "Replace with" #:mode MREPLACEWITH)
+                      (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t)
                       (ask 'yes-no "Replace every match?"))
                 (lambda (cbuf search replace yes?)
                   (and yes? (cbuf-search-replace-all! cbuf search replace))))
