@@ -198,4 +198,16 @@
   (test-equal "with 400 ms it is the Escape key, then typing" '("escape" "[" "A")
               (keys-from-shell "printf '\\033'; sleep 0.4; printf '[A'")))
 
+(test-group "Alt and a special key as ESC and its sequence"
+  (test-equal "ESC ESC [ A is Alt+Up" "A-up" (key-from (esc (esc "[A"))))
+  (test-equal "ESC ESC [ 3 ~ is Alt+Delete" "A-delete" (key-from (esc (esc "[3~"))))
+  (test-equal "ESC ESC O P is Alt+F1" "A-F1" (key-from (esc (esc "OP"))))
+  (test-equal "ESC ESC [ 1;5 A is Ctrl+Alt+Up" "C-A-up" (key-from (esc (esc "[1;5A"))))
+  (test-equal "ESC ESC alone is Alt+Escape" "A-escape" (key-from (esc (esc))))
+  (test-equal "ESC ESC x is Alt+Escape, then x" '("A-escape" "x") (key-from (esc (esc "x"))))
+  (test-equal "ESC ESC [ alone is Alt+Escape, then [" '("A-escape" "[") (key-from (esc (esc "["))))
+  (test-equal "ESC ESC and an unknown sequence is one unknown key" "unknown"
+              (key-from (esc (esc "[200~"))))
+  (test-equal "the key after it is read as usual" '("A-up" "y") (key-from (esc (esc "[Ay")))))
+
 (test-end "terminal")

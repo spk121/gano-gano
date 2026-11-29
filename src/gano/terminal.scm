@@ -423,10 +423,31 @@
      [(not next) (make-key #:symbol 'escape)]
      [(char=? next #\[) (parse-csi-sequence)]
      [(char=? next #\O) (parse-ss3-sequence)]
-     [(char=? next #\escape) (make-key #:symbol 'escape #:alt? #t)]
+     [(char=? next #\escape) (parse-escape-escape)]
      [(or (< (char->integer next) 32) (= (char->integer next) 127))
       (with-alt (parse-control-character next))]
      [else (make-key #:char next #:alt? #t)])))
+
+(define (parse-escape-escape)
+  "Parse what follows ESC ESC.  Terminals that send Alt as an ESC prefix
+   (rxvt, and others with Alt sending Escape) send Alt and a special key
+   as ESC and the key's own sequence: ESC ESC [ A is Alt+Up.  ESC ESC
+   alone, or before anything else, is Alt+Escape (what follows it is
+   left to be read as the next key)."
+  (let ([alt-escape (make-key #:symbol 'escape #:alt? #t)]
+        [next (read-char-within escape-timeout-ms)])
+    (define (sequence parse lone)
+      ;; PARSE gives LONE (Alt+[ or Alt+O) when nothing followed
+      (let ([key (parse)])
+        (cond
+         [(key-equivalent? key lone) (unread-char (key-char lone)) alt-escape]
+         [(eq? (key-symbol key) 'unknown) key]
+         [else (with-alt key)])))
+    (cond
+     [(not next) alt-escape]
+     [(char=? next #\[) (sequence parse-csi-sequence (make-key #:char #\[ #:alt? #t))]
+     [(char=? next #\O) (sequence parse-ss3-sequence (make-key #:char #\O #:alt? #t))]
+     [else (unread-char next) alt-escape])))
 
 (define (modified-key symbol modifier)
   "Key for SYMBOL with an xterm MODIFIER parameter (#f or 1 = none)"
