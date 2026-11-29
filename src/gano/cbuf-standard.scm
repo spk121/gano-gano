@@ -562,10 +562,20 @@
 
 (define (comment-prefix) (string-append *comment-string* " "))
 
+(define (insert-at-line-start! cbuf str undo?)
+  "Insert STR at the start of the current line, keeping the cursor on
+   the character it was on.  The undo step is recorded first, so undo
+   puts the cursor back where it was."
+  (let ([line (cbuf-line-cur cbuf)]
+        [x (cbuf-x-data cbuf)])
+    (save-line-range-undo! cbuf line line undo?)
+    (cbuf-beginning-of-line! cbuf)
+    (cbuf-insert-string! cbuf str #:undo? #f)
+    (cbuf-set-x! cbuf (+ x (cbuf-x-data cbuf)) 'data)))
+
 (define* (cbuf-comment-line! cbuf #:key (undo? #t))
   "Insert the comment string and a space at the start of the line"
-  (cbuf-beginning-of-line! cbuf)
-  (cbuf-insert-string! cbuf (comment-prefix) #:undo? undo?))
+  (insert-at-line-start! cbuf (comment-prefix) undo?))
 
 (define (region-lines cbuf)
   (cons (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))
@@ -663,8 +673,7 @@
 
 (define* (cbuf-indent-line! cbuf #:key (undo? #t))
   "Insert one tab size of spaces at the start of the line"
-  (cbuf-beginning-of-line! cbuf)
-  (cbuf-insert-string! cbuf (make-string (cbuf-tab-size cbuf) #\space) #:undo? undo?))
+  (insert-at-line-start! cbuf (make-string (cbuf-tab-size cbuf) #\space) undo?))
 
 (define* (cbuf-indent-region! cbuf #:key (undo? #t))
   "Indent each line of the selection"
