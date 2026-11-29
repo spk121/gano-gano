@@ -210,4 +210,16 @@
               (key-from (esc (esc "[200~"))))
   (test-equal "the key after it is read as usual" '("A-up" "y") (key-from (esc (esc "[Ay")))))
 
+(test-group "Return sent as CR LF"
+  (test-equal "CR LF is one Enter" "enter" (key-from "\r\n"))
+  (test-equal "so pasted CR LF lines are one Enter each" '("a" "enter" "b" "enter")
+              (key-from "a\r\nb\r\n"))
+  (test-equal "CR alone is Enter" "enter" (key-from "\r"))
+  (test-equal "LF alone (^J) is Enter" "enter" (key-from "\n"))
+  (test-equal "LF CR is two" '("enter" "enter") (key-from "\n\r"))
+  (test-equal "CR CR is two" '("enter" "enter") (key-from "\r\r"))
+  (test-equal "Alt with CR LF is one Alt+Enter" "A-enter" (key-from (esc "\r\n")))
+  (test-equal "an LF that comes later is its own Enter" '("enter" "enter")
+              (keys-from-shell "printf '\\r'; sleep 0.2; printf '\\n'")))
+
 (test-end "terminal")

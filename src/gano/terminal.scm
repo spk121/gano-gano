@@ -526,7 +526,14 @@
   (let ([code (char->integer ch)])
     (cond
      [(= code 9) (make-key #:symbol 'tab)]
-     [(or (= code 10) (= code 13)) (make-key #:symbol 'enter)]
+     [(= code 13)
+      ;; A terminal in newline mode sends Return as CR LF, and pasted
+      ;; text can have CR LF line endings: an LF already waiting right
+      ;; after a CR is part of the same Enter.
+      (when (and (char-ready?) (eqv? (peek-char) #\newline))
+        (read-char))
+      (make-key #:symbol 'enter)]
+     [(= code 10) (make-key #:symbol 'enter)]
      [(or (= code 8) (= code 127)) (make-key #:symbol 'backspace)]
      [(= code 27) (make-key #:symbol 'escape)]
      ;; ^A .. ^Z
