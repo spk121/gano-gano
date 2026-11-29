@@ -986,6 +986,16 @@
       ;; Save undo state
       (when undo? (cbuf-save-undo! cbuf 'delete-line))
 
+      ;; The text removed runs to the start of the next line, or on the
+      ;; last line from the end of the one before: the mark moves as for
+      ;; deleting that
+      (if (< current-line (- (cbuf-line-count cbuf) 1))
+          (shift-mark-for-deletion! cbuf current-line 0 (+ current-line 1) 0)
+          (shift-mark-for-deletion! cbuf (- current-line 1)
+                                    (text-metrics-string-base-length
+                                     (list-ref (cbuf-text-metrics cbuf) (- current-line 1)))
+                                    current-line (cbuf-text-cur-base-length cbuf)))
+
       ;; Remove the line
       (let* ([metrics-list (cbuf-text-metrics cbuf)]
              [new-metrics-list (list-delete-range metrics-list current-line (+ current-line 1))])

@@ -1612,5 +1612,20 @@
     (cbuf-delete-region! cbuf 2 1 0 1)
     (test-equal "the ends may be given either way round" '(0 1) (mark-of cbuf))))
 
+(test-group "mark follows a deleted line"
+  (let ([cbuf (marked "ab\ncd\nef" 0 1 2 1)])
+    (cbuf-delete-line! cbuf)
+    (test-equal "a mark below moves up a line" '(1 1) (mark-of cbuf))
+    (test-equal "staying on its text" "f" (substring (cbuf-text-cur (begin (cbuf-set-y! cbuf 1) cbuf)) 1)))
+  (let ([cbuf (marked "ab\ncd\nef" 1 0 1 2)])
+    (cbuf-delete-line! cbuf)
+    (test-equal "a mark on the deleted line goes to its start" '(1 0) (mark-of cbuf)))
+  (let ([cbuf (marked "ab\ncd\nef" 2 0 2 2)])
+    (cbuf-delete-line! cbuf)
+    (test-equal "on the last line, to the end of the line before" '(1 2) (mark-of cbuf)))
+  (let ([cbuf (marked "ab\ncd\nef" 2 0 0 1)])
+    (cbuf-delete-line! cbuf)
+    (test-equal "a mark above stays" '(0 1) (mark-of cbuf))))
+
 (test-end "cbuf-basic")
 
