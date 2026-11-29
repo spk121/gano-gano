@@ -849,8 +849,14 @@
 
 (asking-command "final-nl"    "Set the final newline policy"
                 (list (ask 'choice "Final newline" #:choices '("always-add" "never-add" "preserve")))
+                ;; A setting, not an edit, so there is nothing to undo;
+                ;; but if it changes what saving writes, there are
+                ;; unsaved changes
                 (lambda (cbuf policy)
-                  (cbuf-set-final-newline-policy! cbuf (string->symbol policy))))
+                  (let ([before (cbuf->text cbuf)])
+                    (cbuf-set-final-newline-policy! cbuf (string->symbol policy))
+                    (unless (equal? (cbuf->text cbuf) before)
+                      (set-cbuf-modified?! cbuf #t)))))
 (buffer-command "apply-fnl"   "Apply the final newline policy"
                 cbuf-normalize-final-newline!)
 

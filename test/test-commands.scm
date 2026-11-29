@@ -668,4 +668,15 @@
     (run "indent-reg" b)
     (test-assert "a command that does change the text keeps its step" (cbuf-can-undo? b))))
 
+(test-group "a final newline policy that changes what is saved"
+  (let ([b (text->cbuf "abc")])
+    (set-cbuf-modified?! b #f)
+    (run "final-nl" b "always-add")
+    (test-equal "adds the newline to what is saved" "abc\n" (cbuf->text b))
+    (test-assert "so the buffer has unsaved changes" (cbuf-modified? b)))
+  (let ([b (text->cbuf "abc\n")])
+    (set-cbuf-modified?! b #f)
+    (run "final-nl" b "always-add")
+    (test-assert "one that changes nothing leaves it unmodified" (not (cbuf-modified? b)))))
+
 (test-end "commands")

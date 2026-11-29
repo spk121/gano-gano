@@ -1323,6 +1323,16 @@
     (test-equal "with nothing to undo" "Nothing to undo" (editor-status-message st))
     (delete-file (editor-filename st))))
 
+(test-group "changing the final newline policy is an unsaved change"
+  (let ([st (open-editor "no newline")])
+    (type! st '(alt . #\x) "final-nl" 'enter "always-add" 'enter)
+    (test-assert "the buffer is modified" (editor-modified? st))
+    (type! st '(ctrl . #\x))
+    (test-eq "so exiting asks to save" MYESNO (editor-mode st))
+    (type! st "y" 'enter)
+    (test-equal "and saving writes the newline" "no newline\n" (read-file (editor-filename st)))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
