@@ -291,8 +291,8 @@
               ("A-down" "scroll-up") ("A-up" "scroll-down") ("^L" "redraw")))
   (test-assert "Tab runs no command: it types a tab"
                (not (command-table-key-ref standard-commands MMAIN "tab")))
-  (test-assert "the tab command is run by name"
-               (command-extended-only? (command-table-ref standard-commands "tab") MMAIN))
+  (test-equal "the tab command is on ^K e s instead" '("^K e s")
+              (command-shortcuts (command-table-ref standard-commands "tab") MMAIN))
   (for-each (lambda (mode)
               (test-equal (format #f "^L redraws in ~a mode" mode) "redraw"
                           (command-name (command-table-key-ref standard-commands mode "^L"))))
@@ -771,5 +771,8 @@
 
 (test-group "^K f: the final newline"
   (check-group "^K f" '(("p" "final-nl") ("a" "apply-fnl"))))
+
+(test-group "^K e: entering text"
+  (check-group "^K e" '(("t" "insert-text") ("a" "set-text") ("s" "tab"))))
 
 (test-end "commands")

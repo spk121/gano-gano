@@ -1650,6 +1650,12 @@
                 "Final newline (always-add/never-add/preserve): " (editor-prompt-label st))
     (delete-file (editor-filename st))))
 
+(test-group "^K e: entering text"
+  (let ([st (open-editor "ab\n")])
+    (type! st 'right '(ctrl . #\k) "e" "s")
+    (test-equal "^K e s inserts spaces to the next tab stop" "a       b\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

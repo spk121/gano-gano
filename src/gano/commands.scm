@@ -759,13 +759,15 @@
                 `(,MMAIN "A-v"))
 (asking-command "insert-text" "Insert a line of text"
                 (list (ask 'string "Text to insert"))
-                cbuf-insert-string!)
+                cbuf-insert-string!
+                `(,MMAIN "^K e t"))
 (buffer-command "newline"     "Insert a line break" cbuf-insert-newline!
                 `(,MMAIN "enter"))
 (buffer-command "newl-indent" "Insert a line break and indent" cbuf-newline-and-indent!
                 `(,MMAIN "^K l i"))
 ;; No shortcut: the Tab key types a tab character, as in nano
-(buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!)
+(buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!
+                `(,MMAIN "^K e s"))
 (buffer-command "delete"      "Delete the character under the cursor" delete-joining!
                 `(,MMAIN "delete" "^D"))
 (buffer-command "backspace"   "Delete the character before the cursor" backspace-joining!
@@ -795,7 +797,8 @@
                   ;; Loading a string marks the buffer unmodified, as for
                   ;; reading a file; here it is an edit
                   (cbuf-load-from-string! cbuf text)
-                  (set-cbuf-modified?! cbuf #t)))
+                  (set-cbuf-modified?! cbuf #t))
+                `(,MMAIN "^K e a"))
 
 ;;; ---- Mark and selection -----------------------------------------
 
