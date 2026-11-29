@@ -847,7 +847,7 @@
     (editor-command "command"   "Run a command by name" cmd-extended "A-x")
     (editor-command "help"      "Show the list of commands and keys" cmd-help "^G" "F1")
     (prompt-command "help-exit" "Close the help screen" cmd-help-exit
-                    (list MHELP) "^G" "^X" "q" "escape")
+                    (list MHELP) "^G" "^X" "q" "Q" "escape")
     ;; At prompts:
     (prompt-command "accept"    "Accept the answer" prompt-accept!
                     text-prompt-modes "enter")
