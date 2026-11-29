@@ -1534,6 +1534,24 @@
     (test-equal "two of them" "Replaced 2 occurrences" (editor-status-message st))
     (delete-file (editor-filename st))))
 
+(test-group "the keypad's digits and operators type their characters"
+  (define (kp sym) (make-key #:symbol sym))
+  (let ([st (open-editor "\n")])
+    (for-each (lambda (s) (handle-key st (kp s)))
+              '(keypad-1 keypad-2 keypad-plus keypad-3 keypad-period keypad-0 keypad-minus
+                keypad-multiply keypad-divide keypad-9))
+    (test-equal "into the text" "12+3.0-*/9\n" (buffer-text st))
+    (type! st '(alt . #\u))
+    (test-equal "as one run of typing, undone together" "\n" (buffer-text st))
+    (type! st '(ctrl . #\_))
+    (handle-key st (kp 'keypad-1))
+    (test-equal "and at a prompt" "1" (editor-prompt-input st))
+    (type! st '(ctrl . #\c))
+    (handle-key st (make-key #:symbol 'keypad-5 #:ctrl? #t))
+    (test-equal "a keypad key with a modifier types nothing" "\n" (buffer-text st))
+    (test-equal "and is reported" "Unknown key: C-kp5" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
 (define (help-screen-lines)
   "The lines of the help screen"
   (let ([st (open-editor "x\n" #:width 100 #:height 300)])
