@@ -736,4 +736,8 @@
 (test-group "^K m: the mark"
   (check-group "^K m" '(("m" "set-mark") ("c" "clear-mark") ("x" "swap-mark"))))
 
+(test-group "^K d: deleting"
+  (check-group "^K d" '(("l" "del-line") ("w" "del-word") ("b" "del-word-bk") ("e" "del-to-end")
+                        ("a" "del-to-bol") ("r" "del-region") ("c" "clear"))))
+
 (test-end "commands")

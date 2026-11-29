@@ -757,19 +757,24 @@
                 `(,MMAIN "delete" "^D"))
 (buffer-command "backspace"   "Delete the character before the cursor" backspace-joining!
                 `(,MMAIN "backspace"))
-(buffer-command "del-line"    "Delete the current line" cbuf-delete-line!)
+(buffer-command "del-line"    "Delete the current line" cbuf-delete-line!
+                `(,MMAIN "^K d l"))
 (buffer-command "join-lines"  "Join this line and the next" cbuf-join-lines!)
 (buffer-command "del-word"    "Delete the word after the cursor" cbuf-delete-word-forward!
-                `(,MMAIN "C-delete"))
+                `(,MMAIN "C-delete" "^K d w"))
 (buffer-command "del-word-bk" "Delete the word before the cursor" cbuf-delete-word-backward!
-                `(,MMAIN "A-backspace"))
-(buffer-command "del-to-end"  "Delete to the end of the line" cbuf-delete-to-end-of-line!)
+                `(,MMAIN "A-backspace" "^K d b"))
+(buffer-command "del-to-end"  "Delete to the end of the line" cbuf-delete-to-end-of-line!
+                `(,MMAIN "^K d e"))
 (buffer-command "del-to-bol"  "Delete to the start of the line"
-                cbuf-delete-to-beginning-of-line!)
-(buffer-command "del-region"  "Delete the selected text" delete-selection!)
+                cbuf-delete-to-beginning-of-line!
+                `(,MMAIN "^K d a"))
+(buffer-command "del-region"  "Delete the selected text" delete-selection!
+                `(,MMAIN "^K d r"))
 (asking-command "clear"       "Delete all text in the buffer"
                 (list (ask 'yes-no "Delete all text in the buffer?"))
-                (lambda (cbuf yes?) (when yes? (cbuf-clear! cbuf)) yes?))
+                (lambda (cbuf yes?) (when yes? (cbuf-clear! cbuf)) yes?)
+                `(,MMAIN "^K d c"))
 (asking-command "set-text"    "Replace all text with a line of text"
                 (list (ask 'string "New buffer text"))
                 (lambda (cbuf text)

@@ -1554,6 +1554,20 @@
     (test-assert "^K m c clears it" (not (cbuf-mark-set? (editor-cbuf st))))
     (delete-file (editor-filename st))))
 
+(test-group "^K d deletes"
+  (let ([st (open-editor "one two\nthree\nfour\n")])
+    (type! st 'right 'right 'right '(ctrl . #\k) "d" "e")
+    (test-equal "^K d e to the end of the line" "one\nthree\nfour\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "d" "a")
+    (test-equal "^K d a to its start" "\nthree\nfour\n" (buffer-text st))
+    (type! st 'down '(ctrl . #\k) "d" "l")
+    (test-equal "^K d l the line" "\nfour\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "d" "c")
+    (test-eq "^K d c asks before clearing the buffer" MYESNO (editor-mode st))
+    (type! st "y")
+    (test-equal "and clears it (keeping the final newline)" "\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
