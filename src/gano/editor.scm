@@ -25,8 +25,9 @@
 ;;; of search, go to line, cut, paste, undo and redo that know about the
 ;;; editor's state; the prompt keys (accept, cancel, ...); and A-x, which
 ;;; runs any main-mode command by name.  While editing, ^K is an
-;;; introducer: the key after it (a letter) picks the command, as
-;;; "^K n" in the table; ^G, Space or Enter after ^K cancels it.
+;;; introducer: the letter after it picks the command ("^K n" in the
+;;; table) or a group of them, and then a second letter picks one of
+;;; the group ("^K s a"); ^G, Space or Enter after ^K cancels it.
 ;;; A command that needs input from
 ;;; the user gets it through prompts in the status line before it runs.
 ;;; Printable characters and Tab that no command is bound to are typed
@@ -150,7 +151,8 @@
   ;; Where emergency-save! put the unsaved changes: a file name, 'failed
   ;; if it could not write them, or #f if it has not been called for
   (emergency-file editor-emergency-file set-editor-emergency-file!)
-  ;; Has ^K been typed, so that the next key picks a ^K command?
+  ;; What has been typed of a ^K shortcut ("^K", or "^K s" for a
+  ;; group), so that the next key continues it; or #f
   (introduced? editor-introduced? set-editor-introduced?!))
 
 (define (text-area-height height)
@@ -812,8 +814,8 @@
      (append
       (list "gano help"
             ""
-            "^ means Ctrl and A- means Alt; ^K n means ^K and then n (^G, Space"
-            "or Enter after ^K cancels it).  A-x runs any command by name, and"
+            "^ means Ctrl and A- means Alt; ^K s a means ^K, then s, then a (^G,"
+            "Space or Enter after ^K cancels it).  A-x runs any command by name, and"
             "Tab completes the name.  Close this help with ^G, ^X or q."
             ""
             "Editing"
@@ -1062,18 +1064,24 @@
     (unless (or (equal? name "command") (screen-only? name))
       (set-editor-last-command! state name))))
 
-(define (handle-introduced-key state key)
-  "The key typed after ^K: a letter runs the command bound to ^K and it;
+(define (handle-introduced-key state key prefix)
+  "The key typed after PREFIX (^K, or ^K and a group letter): a letter
+   naming a group waits for one more, a letter with a command runs it;
    ^G, Space or Enter cancels"
-  (cond
-   [(or (key-is? key "^G") (key-is? key "space") (key-is? key "enter"))
-    (set-editor-status-message! state "")]
-   [(command-table-key-ref editor-commands (editor-mode state) key #t)
-    => (lambda (command) (run-key-command! state command))]
-   [else
-    (set-editor-typing-run! state #f)
-    (message! state "Unknown key: ^K ~a" (key->string key))
-    (set-editor-last-command! state #f)]))
+  (let ([name (introduced-binding-name key prefix)]
+        [mode (editor-mode state)])
+    (cond
+     [(or (key-is? key "^G") (key-is? key "space") (key-is? key "enter"))
+      (set-editor-status-message! state "")]
+     [(and name (command-table-group? editor-commands mode name))
+      (set-editor-introduced?! state name)
+      (message! state "~a" name)]
+     [(command-table-key-ref editor-commands mode key prefix)
+      => (lambda (command) (run-key-command! state command))]
+     [else
+      (set-editor-typing-run! state #f)
+      (message! state "Unknown key: ~a ~a" prefix (key->string key))
+      (set-editor-last-command! state #f)])))
 
 (define (handle-key state key)
   "Update STATE in response to KEY.  Returns STATE."
@@ -1086,11 +1094,12 @@
    [(editor-prompt state)
     (handle-prompt-key state key)]
    [(editor-introduced? state)
-    (set-editor-introduced?! state #f)
-    (handle-introduced-key state key)]
+    => (lambda (prefix)
+         (set-editor-introduced?! state #f)
+         (handle-introduced-key state key prefix))]
    [(and (eq? (editor-mode state) MMAIN) (key-is? key introducer))
-    (set-editor-introduced?! state #t)
-    (message! state "^K")]
+    (set-editor-introduced?! state introducer)
+    (message! state "~a" introducer)]
    ;; A key bound to a command runs it, even one that would type a
    ;; character, so that every shortcut the help lists works.
    [(command-table-key-ref editor-commands (editor-mode state) key)

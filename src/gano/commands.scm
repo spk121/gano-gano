@@ -28,11 +28,13 @@
 ;;; "pagedown") and stored under key-binding-name, which makes an Alt
 ;;; letter case-insensitive: "A-u" also covers Alt+U, as in nano.
 ;;;
-;;; A shortcut can also be the introducer ^K followed by a letter,
-;;; written "^K n" (and also case-insensitive): the editor waits for
-;;; the letter after ^K.  There is just the one introducer, and only
-;;; letters follow it; this is not a general facility for key
-;;; sequences.
+;;; A shortcut can also be the introducer ^K followed by one or two
+;;; letters, written "^K n" or "^K s a" (and also case-insensitive):
+;;; the editor waits for the letters after ^K.  The first of two letters
+;;; names a group ("^K s" for selecting), and a letter that names a
+;;; group cannot also be a shortcut on its own.  There is just the one
+;;; introducer, and only letters follow it; this is not a general
+;;; facility for key sequences.
 ;;;
 ;;; The modes and the idea of keeping functions and their shortcuts in
 ;;; one table come from nano (see attic/module/gano/global.scm).
@@ -112,6 +114,7 @@
     key-binding-name
     introducer
     introduced-binding-name
+    command-table-group?
 
     ;; The standard table
     standard-commands))
@@ -215,24 +218,32 @@
 
 (define introducer "^K")
 
-(define (introduced-binding-name key)
-  "The name the shortcut ^K KEY is stored under, KEY being the key (or
-   key string) typed after the introducer: \"^K n\" for n or N.  #f if
-   KEY is not a plain letter, which is all that can follow ^K."
+(define* (introduced-binding-name key #:optional (prefix introducer))
+  "The name of the shortcut PREFIX KEY, KEY being the key (or key
+   string) typed after PREFIX (^K, or ^K and a group letter): \"^K n\"
+   for n or N after ^K.  #f if KEY is not a plain letter, which is all
+   that can follow ^K."
   (let ([key (if (string? key) (string->key key) key)])
     (and (key-char key)
          (not (key-modifier? key))
          (char<? (key-char key) #\x80)
          (char-alphabetic? (key-char key))
-         (string-append introducer " " (string (char-downcase (key-char key)))))))
+         (string-append prefix " " (string (char-downcase (key-char key)))))))
 
 (define (sequence-binding-name str)
-  "The canonical name of a shortcut written \"^K <letter>\", or #f"
+  "The canonical name of a shortcut written \"^K <letter>\" or
+   \"^K <letter> <letter>\", or #f"
   (let ([parts (string-split str #\space)])
-    (and (= (length parts) 2)
+    (and (<= 2 (length parts) 3)
          (string=? (car parts) introducer)
-         (valid-key-string? (cadr parts))
-         (introduced-binding-name (cadr parts)))))
+         (every valid-key-string? (cdr parts))
+         (fold (lambda (k prefix) (and prefix (introduced-binding-name k prefix)))
+               introducer (cdr parts)))))
+
+(define (group-of name)
+  "The group a shortcut name like \"^K s a\" is in (\"^K s\"), or #f"
+  (let ([parts (string-split name #\space)])
+    (and (= (length parts) 3) (string-append (car parts) " " (cadr parts)))))
 
 (define (key-binding-name key)
   "The canonical name a shortcut KEY (a key or a key string) is stored
@@ -241,7 +252,7 @@
    that letter (see introduced-binding-name)."
   (if (and (string? key) (string-index key #\space))
       (or (sequence-binding-name key)
-          (error "a key sequence must be ^K and a letter" key))
+          (error "a key sequence must be ^K and one or two letters" key))
       (single-key-binding-name key)))
 
 (define (single-key-binding-name key)
@@ -400,14 +411,20 @@
 ;;; =================================================================
 
 (define-record-type <command-table>
-  (%make-command-table by-name by-key order)
+  (%make-command-table by-name by-key groups order)
   command-table?
   (by-name table-by-name)                 ; name -> command
   (by-key table-by-key)                   ; (mode . key-name) -> command
+  (groups table-groups)                   ; (mode . "^K s") -> #t for each group
   (order table-order set-table-order!))   ; commands, newest first
 
 (define (make-command-table)
-  (%make-command-table (make-hash-table) (make-hash-table) '()))
+  (%make-command-table (make-hash-table) (make-hash-table) (make-hash-table) '()))
+
+(define (command-table-group? table mode prefix)
+  "Is PREFIX (such as \"^K s\") a group of shortcuts in MODE, so that
+   another letter follows it?"
+  (hash-ref (table-groups table) (cons mode prefix) #f))
 
 (define (command-table-add! table command)
   "Add COMMAND to TABLE.  It is an error for its name, or one of its
@@ -423,13 +440,24 @@
                       (when other
                         (error (format #f "~a in ~a mode already runs ~a"
                                        k mode (command-name other))
+                               name)))
+                    ;; a group letter cannot also be a shortcut on its own
+                    (when (hash-ref (table-groups table) (cons mode k))
+                      (error (format #f "~a in ~a mode is a group of shortcuts" k mode) name))
+                    (let ([group (group-of k)])
+                      (when (and group (hash-ref (table-by-key table) (cons mode group)))
+                        (error (format #f "~a in ~a mode already runs ~a" group mode
+                                       (command-name (hash-ref (table-by-key table) (cons mode group))))
                                name))))
                   keys)])
      (command-mode-alist command))
     (hash-set! (table-by-name table) name command)
     (for-each (match-lambda
                 [(mode . keys)
-                 (for-each (lambda (k) (hash-set! (table-by-key table) (cons mode k) command))
+                 (for-each (lambda (k)
+                             (hash-set! (table-by-key table) (cons mode k) command)
+                             (let ([group (group-of k)])
+                               (when group (hash-set! (table-groups table) (cons mode group) #t))))
                            keys)])
               (command-mode-alist command))
     (set-table-order! table (cons command (table-order table)))
@@ -439,10 +467,13 @@
   "The command called NAME, or #f"
   (hash-ref (table-by-name table) name #f))
 
-(define* (command-table-key-ref table mode key #:optional (introduced? #f))
+(define* (command-table-key-ref table mode key #:optional (introduced #f))
   "The command KEY (a key or key string) runs in MODE, or #f.  With
-   INTRODUCED? true, the command ^K KEY runs (#f if KEY is not a letter)."
-  (let ([name (if introduced? (introduced-binding-name key) (key-binding-name key))])
+   INTRODUCED, the command KEY runs after it: #t for ^K, or a group
+   such as \"^K s\" (#f if KEY is not a letter)."
+  (let ([name (cond [(not introduced) (key-binding-name key)]
+                    [(string? introduced) (introduced-binding-name key introduced)]
+                    [else (introduced-binding-name key)])])
     (and name (hash-ref (table-by-key table) (cons mode name) #f))))
 
 (define* (command-table-commands table #:optional mode)

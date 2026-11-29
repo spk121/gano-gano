@@ -266,7 +266,7 @@
                           (every (lambda (p)
                                    (or (valid-key-string? (car p))
                                        (and (string-prefix? "^K " (car p))
-                                            (introduced-binding-name (substring (car p) 3)))))
+                                            (false-if-exception (key-binding-name (car p))))))
                                  (command-table-shortcuts standard-commands mode)))
                         all-modes))))
 
@@ -697,7 +697,25 @@
   (for-each (lambda (bad)
               (test-error (format #f "~s is refused" bad) #t
                           (make-command "kx" "h" noop #:modes `((,MMAIN ,bad)))))
-            '("^K nn" "^X n" "^K ^N" "^K 1" "^K n m" "^K enter")))
+            '("^K nn" "^X n" "^K ^N" "^K 1" "^K n m o" "^K enter" "^K s 1" "^K s ^A")))
+
+(test-group "^K and a group letter and a letter"
+  (let ([c (make-command "ksa" "h" noop #:modes `((,MMAIN "^K s a" "^K S B")))]
+        [t (make-command-table)])
+    (test-equal "stored by name, in lower case" '("^K s a" "^K s b") (command-shortcuts c MMAIN))
+    (command-table-add! t c)
+    (test-assert "the first letter is a group" (command-table-group? t MMAIN "^K s"))
+    (test-assert "but not one with nothing in it" (not (command-table-group? t MMAIN "^K t")))
+    (test-eq "the command is found from the second letter after the group" c
+             (command-table-key-ref t MMAIN (make-key #:char #\A) "^K s"))
+    (test-eq "not from the group letter alone" #f
+             (command-table-key-ref t MMAIN (make-key #:char #\s) #t))
+    (test-error "a group letter cannot also be a shortcut" #t
+                (command-table-add! t (make-command "ks" "h" noop #:modes `((,MMAIN "^K s"))))))
+  (let ([t (make-command-table)])
+    (command-table-add! t (make-command "ks" "h" noop #:modes `((,MMAIN "^K s"))))
+    (test-error "nor, the other way round, a shortcut's letter a group" #t
+                (command-table-add! t (make-command "ksa" "h" noop #:modes `((,MMAIN "^K s a")))))))
 
 (test-group "^K n normalizes the line"
   (test-equal "the standard table binds it" "normalize"
