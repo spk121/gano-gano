@@ -1095,13 +1095,38 @@
              (cons mark point)
              (cons point mark)))))
 
+(define (string-tail str cells)
+  "The longest end of STR that takes at most CELLS screen cells and does
+   not start with a zero-width character (a combining mark without the
+   character it belongs to)"
+  (let loop ([start 0])
+    (let ([tail (substring str start)])
+      (if (and (<= (string-cells tail) cells)
+               (or (string-null? tail)
+                   (positive? (string-cells (substring tail 0 1)))))
+          tail
+          (loop (+ start 1))))))
+
+(define (prompt-shown state)
+  "The open prompt as shown: its label and its input, made printable.
+   If they do not fit before the last column (kept for the cursor), the
+   input scrolls: its start is left out so that its end can be seen.
+   If even the label does not fit, the end of the whole is shown."
+  (let* ([prompt (editor-prompt state)]
+         [label (printable-string (prompt-label prompt))]
+         [input (printable-string (prompt-input prompt))]
+         [room (- (editor-width state) 1)]
+         [input-room (- room (string-cells label))])
+    (cond
+     [(<= (string-cells input) input-room) (string-append label input)]
+     [(positive? input-room) (string-append label (string-tail input input-room))]
+     [else (string-tail (string-append label input) room)])))
+
 (define (status-row state)
   "What the status row shows: the open prompt, or the status line"
-  (let ([prompt (editor-prompt state)])
-    (printable-string
-     (if prompt
-         (fit (string-append (prompt-label prompt) (prompt-input prompt)) (editor-width state))
-         (status-line state)))))
+  (if (editor-prompt state)
+      (fit (prompt-shown state) (editor-width state))
+      (printable-string (status-line state))))
 
 (define (help-row state n)
   "Help row N (1 or 2).  While a prompt is open, a message (such as the
@@ -1115,9 +1140,7 @@
 (define (prompt-cursor-column state)
   "The 1-based column of the cursor in the open prompt: after what is
    shown, counted in screen cells (a wide character takes two)"
-  (let ([prompt (editor-prompt state)])
-    (min (editor-width state)
-         (+ 1 (string-cells (string-append (prompt-label prompt) (prompt-input prompt)))))))
+  (min (editor-width state) (+ 1 (string-cells (prompt-shown state)))))
 
 (define (editor-screen state)
   "Return the screen for STATE: what the terminal should show.  Also

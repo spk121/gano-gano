@@ -1024,6 +1024,30 @@
                   (list 7 12) (list (screen-cursor-row screen) (screen-cursor-col screen))))
     (type! st '(ctrl . #\u) "e\u0301")
     (test-equal "a combining mark takes none" 9 (screen-cursor-col (editor-screen st)))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "x\n" #:width 20 #:height 10)]
+        [prompt-row (lambda (st) (string-trim-right (screen-row-string (editor-screen st) 7)))])
+    (type! st '(ctrl . #\w) "abcdefghij")
+    (test-equal "input that fits is shown whole" "Search: abcdefghij" (prompt-row st))
+    (type! st "klmnop")
+    (test-equal "longer input scrolls, keeping the label and the end in view"
+                "Search: fghijklmnop" (prompt-row st))
+    (test-equal "the cursor in the last column" 19 (screen-cursor-col (editor-screen st)))
+    (type! st 'backspace 'backspace 'backspace 'backspace 'backspace 'backspace)
+    (test-equal "and it scrolls back" "Search: abcdefghij" (prompt-row st))
+    (type! st '(ctrl . #\u) "\u65e5\u672c\u8a9e\u65e5\u672c\u8a9e")
+    (test-equal "wide characters scroll whole" "Search: \u672c\u8a9e\u65e5\u672c\u8a9e"
+                (prompt-row st))
+    (test-equal "the cursor after them" 18 (screen-cursor-col (editor-screen st)))
+    (type! st 'enter)
+    (test-equal "what was typed is all still there" "\u65e5\u672c\u8a9e\u65e5\u672c\u8a9e"
+                ((@@ (gano editor) editor-last-search) st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "x\n" #:width 6 #:height 10)])
+    (type! st '(ctrl . #\w) "abc")
+    (test-equal "a label wider than the screen: its end and the input"
+                ": abc" (string-trim-right (screen-row-string (editor-screen st) 7)))
+    (test-equal "with the cursor at the end" 5 (screen-cursor-col (editor-screen st)))
     (delete-file (editor-filename st))))
 
 ;;; ---------------------------------------------------------------
