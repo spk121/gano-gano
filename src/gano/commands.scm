@@ -907,20 +907,25 @@
                 `(,MMAIN "A-}"))
 (buffer-command "outdent"     "Unindent the current line" cbuf-outdent-line!
                 `(,MMAIN "A-{"))
-(buffer-command "indent-reg"  "Indent the lines of the region" cbuf-indent-region!)
+(buffer-command "indent-reg"  "Indent the lines of the region" cbuf-indent-region!
+                `(,MMAIN "^K i i"))
 (buffer-command "outdent-reg" "Unindent the lines of the region" cbuf-outdent-region!
-                `(,MMAIN "S-tab"))
+                `(,MMAIN "S-tab" "^K i o"))
 (buffer-command "align"       "Align the region's indentation"
-                cbuf-align-indents-in-region!)
+                cbuf-align-indents-in-region!
+                `(,MMAIN "^K i a"))
 (buffer-command "comment"     "Comment out the current line" cbuf-comment-line!
                 `(,MMAIN "A-3"))
-(buffer-command "comment-reg" "Comment the lines of the region" cbuf-comment-region!)
-(buffer-command "uncomment"   "Uncomment the lines of the region" cbuf-uncomment-region!)
+(buffer-command "comment-reg" "Comment the lines of the region" cbuf-comment-region!
+                `(,MMAIN "^K i c"))
+(buffer-command "uncomment"   "Uncomment the lines of the region" cbuf-uncomment-region!
+                `(,MMAIN "^K i u"))
 (command-table-add!
  standard-commands
  (make-command "set-comment" "Set the line comment string"
                (lambda (ctx str) (cbuf-set-comment-string! str))
-               #:inputs (list (ask 'string "Comment string"))))
+               #:inputs (list (ask 'string "Comment string"))
+               #:modes `((,MMAIN "^K i s"))))
 
 ;;; ---- Case -------------------------------------------------------
 

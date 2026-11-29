@@ -751,4 +751,7 @@
 (test-group "^K c: case"
   (check-group "^K c" '(("u" "upcase") ("l" "downcase") ("c" "capitalize") ("t" "titlecase"))))
 
+(test-group "^K i: indenting and commenting the region"
+  (check-group "^K i" '(("i" "indent-reg") ("o" "outdent-reg") ("a" "align") ("c" "comment-reg") ("u" "uncomment") ("s" "set-comment"))))
+
 (test-end "commands")

@@ -1598,6 +1598,14 @@
     (test-equal "^K c l lower case" "one two\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K i: indenting and commenting the region"
+  (let ([st (open-editor "a\nb\n")])
+    (type! st '(alt . #\a) 'down '(ctrl . #\k) "i" "i")
+    (test-equal "^K i i indents the region's lines" "        a\n        b\n" (buffer-text st))
+    (type! st '(alt . #\a) 'up '(ctrl . #\k) "i" "o")
+    (test-equal "^K i o outdents them" "a\nb\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
