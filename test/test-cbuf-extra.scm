@@ -592,3 +592,68 @@
     (test-equal "a mark on a line that does not change stays" '(0 1) (mark-of cbuf))))
 
 (test-end "cbuf-extra-mark")
+
+;;; =================================================================
+;;; UNICODE NORMALIZATION
+;;; =================================================================
+
+(test-begin "cbuf-extra-normalization")
+
+(define (codes str) (map char->integer (string->list str)))
+
+(test-group "toggling a line between NFC and NFD"
+  ;; ệ (U+1EC7) is e + circumflex + dot below; ǘ (U+01D8) is u + diaeresis + acute
+  (let ([cbuf (make-cbuf #:initial-text "aệbǘc")])
+    (cbuf-set-x! cbuf 3 'data)                       ; on the ǘ
+    (test-eq "an NFC line is decomposed" 'nfd (cbuf-toggle-line-normalization! cbuf))
+    (test-equal "into base characters and combining marks"
+                '(#x61 #x65 #x323 #x302 #x62 #x75 #x308 #x301 #x63) (codes (cbuf-text-cur cbuf)))
+    (test-equal "the cursor stays on the same character" 3 (cbuf-x-data cbuf))
+    (test-eq "and toggling again composes it" 'nfc (cbuf-toggle-line-normalization! cbuf))
+    (test-equal "back as it was" "aệbǘc" (cbuf-text-cur cbuf))
+    (test-equal "the cursor still there" 3 (cbuf-x-data cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "q́̂̃x")])
+    (test-eq "marks with no precomposed form are both NFC and NFD: nothing to do"
+             #f (cbuf-toggle-line-normalization! cbuf))
+    (test-equal "it stays as it is" "q́̂̃x" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "é̂̃̄")])
+    (test-eq "four marks on an e: e + acute composes" 'nfc (cbuf-toggle-line-normalization! cbuf))
+    (test-equal "leaving three marks" '(#xE9 #x302 #x303 #x304) (codes (cbuf-text-cur cbuf)))
+    (test-eq "and back" 'nfd (cbuf-toggle-line-normalization! cbuf))
+    (test-equal "to four marks" '(#x65 #x301 #x302 #x303 #x304) (codes (cbuf-text-cur cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "plain ascii")])
+    (test-eq "nothing to do" #f (cbuf-toggle-line-normalization! cbuf))
+    (test-assert "and no undo step" (not (cbuf-can-undo? cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "한글")])
+    (cbuf-toggle-line-normalization! cbuf)
+    (test-equal "Hangul syllables decompose into jamo" 6 (string-length (cbuf-text-cur cbuf)))
+    (cbuf-toggle-line-normalization! cbuf)
+    (test-equal "and compose again" "한글" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "ệx")])
+    (cbuf-set-x! cbuf 1 'data)
+    (cbuf-toggle-line-normalization! cbuf)
+    (cbuf-undo cbuf)
+    (test-equal "undo restores the composed line" "ệx" (cbuf-text-cur cbuf))
+    (test-equal "and the cursor" 1 (cbuf-x-data cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "ệ̀́̂")])   ; 2 + 3 marks once decomposed
+    (test-error "decomposing past the limit of marks is refused" #t
+                (cbuf-toggle-line-normalization! cbuf))
+    (test-equal "leaving the line alone" "ệ̀́̂" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "abệc")])
+    (cbuf-set-x! cbuf 0 'data) (cbuf-set-mark! cbuf) (cbuf-set-x! cbuf 4 'data)
+    (cbuf-toggle-line-normalization! cbuf)
+    (test-equal "the mark and cursor stay on their characters" '(0 4)
+                (list (cbuf-mark-x-data cbuf) (cbuf-x-data cbuf)))))
+
+(test-group "attributes survive normalization"
+  (let* ([bold (make-sgr #:intensity 'intensity-bold)]
+         [cbuf (make-cbuf #:initial-text "")])
+    (cbuf-insert-string! cbuf "x")
+    (set-cbuf-current-sgr! cbuf bold)
+    (cbuf-insert-string! cbuf "ệ")
+    (cbuf-toggle-line-normalization! cbuf)
+    (test-equal "mixed attributes: each character's marks take its attributes"
+                (list (make-default-sgr) bold bold bold)
+                (cbuf-sgr-list-cur cbuf))))
+
+(test-end "cbuf-extra-normalization")

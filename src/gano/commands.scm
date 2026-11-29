@@ -827,6 +827,10 @@
 
 ;;; ---- Case -------------------------------------------------------
 
+;; NFD gives each accent as its own combining mark (which backspace then
+;; deletes one at a time); NFC composes them into single characters.
+(buffer-command "normalize"   "Toggle the line between NFC and NFD"
+                cbuf-toggle-line-normalization!)
 (buffer-command "upcase"      "Make the region upper case" cbuf-upcase-region!)
 (buffer-command "downcase"    "Make the region lower case" cbuf-downcase-region!)
 (buffer-command "capitalize"  "Capitalize the region" cbuf-capitalize-region!)
@@ -867,6 +871,11 @@
 
 (define (not-found found?) (and (not found?) "Not found"))
 
+(report! "normalize" (lambda (form)
+                       (case form
+                         [(nfd) "Line decomposed (NFD)"]
+                         [(nfc) "Line composed (NFC)"]
+                         [else "Nothing on this line to compose or decompose"])))
 (for-each (lambda (name) (report! name not-found))
           '("search" "search-back" "search-ci" "search-word" "replace"))
 (report! "replace-sel" (lambda (replaced?) (and (not replaced?) "The selection does not match")))

@@ -1444,6 +1444,25 @@
   (let ([row (status-row (string-append (make-string 30 #\x65e5) ".txt") "")])
     (test-equal "one too long to fit is cut at a whole character" 40 (string-cells row))))
 
+(test-group "toggling the line's normalization by name"
+  (let ([st (open-editor "café\n")])
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (test-equal "decomposes it" "café\n" (buffer-text st))
+    (test-equal "saying so" "Line decomposed (NFD)" (editor-status-message st))
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (test-equal "and composes it again" "café\n" (buffer-text st))
+    (test-equal "saying so" "Line composed (NFC)" (editor-status-message st))
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (type! st '(alt . #\u))
+    (test-equal "undone in one step" "café\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "plain\n")])
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (test-equal "a line with nothing to do says so"
+                "Nothing on this line to compose or decompose" (editor-status-message st))
+    (test-assert "and is not modified" (not (editor-modified? st)))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
