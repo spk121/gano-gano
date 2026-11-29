@@ -1637,6 +1637,12 @@
     (test-equal "which ^U pastes" " twoone\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K r: searching and replacing"
+  (let ([st (open-editor "a-b\n")])
+    (type! st '(ctrl . #\k) "r" "a" "-" 'enter "+" 'enter "y")
+    (test-equal "^K r a replaces every match" "a+b\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

@@ -861,11 +861,13 @@
 (asking-command "search-ci"   "Search forward, ignoring case"
                 (list (ask 'string "Search (ignoring case)" #:mode MSEARCH))
                 (lambda (cbuf pattern)
-                  (cbuf-search-forward! cbuf pattern #:case-insensitive? #t)))
+                  (cbuf-search-forward! cbuf pattern #:case-insensitive? #t))
+                `(,MMAIN "^K r c"))
 (asking-command "search-word" "Search forward for a whole word"
                 (list (ask 'string "Search (whole word)" #:mode MSEARCH))
                 (lambda (cbuf pattern)
-                  (cbuf-search-forward! cbuf pattern #:whole-word? #t)))
+                  (cbuf-search-forward! cbuf pattern #:whole-word? #t))
+                `(,MMAIN "^K r w"))
 (asking-command "replace"     "Replace the next match of some text"
                 (list (ask 'string "Search (to replace)" #:mode MREPLACE)
                       (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t))
@@ -874,13 +876,15 @@
 (asking-command "replace-sel" "Replace the selection if it matches"
                 (list (ask 'string "Replace the selection if it is" #:mode MREPLACE)
                       (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t))
-                cbuf-search-replace!)
+                cbuf-search-replace!
+                `(,MMAIN "^K r s"))
 (asking-command "replace-all" "Replace every match of some text"
                 (list (ask 'string "Search (to replace all)" #:mode MREPLACE)
                       (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t)
                       (ask 'yes-no "Replace every match?"))
                 (lambda (cbuf search replace yes?)
-                  (and yes? (cbuf-search-replace-all! cbuf search replace))))
+                  (and yes? (cbuf-search-replace-all! cbuf search replace)))
+                `(,MMAIN "^K r a"))
 
 ;;; ---- Lines ------------------------------------------------------
 

@@ -766,4 +766,7 @@
 (test-group "^K x: cutting and copying"
   (check-group "^K x" '(("r" "cut") ("w" "cut-word") ("l" "copy-line") ("c" "copy-word") ("p" "paste-prev"))))
 
+(test-group "^K r: searching and replacing"
+  (check-group "^K r" '(("c" "search-ci") ("w" "search-word") ("s" "replace-sel") ("a" "replace-all"))))
+
 (test-end "commands")
