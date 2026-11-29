@@ -9,6 +9,7 @@
   #:use-module (srfi srfi-35)       ; Condition types
   #:use-module (gano char)          ; Character utilities
   #:use-module (gano string-utils)  ; String manipulation utilities
+  #:use-module ((rnrs unicode) #:select (char-foldcase))
   #:export (
     ;; Constants
     MAX-COMBINING-MARKS
@@ -40,6 +41,7 @@
     grapheme-boundary?
     is-whole-word-match?
     find-pattern-in-text
+    fold-case
     find-pattern-in-text-detailed
     find-all-pattern-matches
     find-all-regex-matches
@@ -405,16 +407,26 @@ skip to the previous word first."
        (grapheme-boundary? text end)
        (or (not whole-word?) (is-whole-word-match? text start end))))
 
+(define (fold-case str)
+  "STR with each character case-folded (Unicode simple case folding), so
+   that two strings are equal ignoring case exactly when their foldings
+   are equal.  Each character folds to one, so indices are unchanged.
+   Unlike string-ci=?, this keeps the Turkish dotted capital I and
+   dotless small i apart from I and i, as Unicode does."
+  (string-map char-foldcase str))
+
 (define (literal-search text pattern start case-insensitive? whole-word?)
   "First acceptable match of the literal PATTERN at or after START, as
-   (start . end), or #f.  An empty pattern never matches."
-  (let ([contains (if case-insensitive? string-contains-ci string-contains)]
+   (start . end), or #f.  An empty pattern never matches.  Ignoring case
+   compares the case foldings (see fold-case)."
+  (let ([haystack (if case-insensitive? (fold-case text) text)]
+        [needle (if case-insensitive? (fold-case pattern) pattern)]
         [plen (string-length pattern)]
         [len (string-length text)])
     (and (> plen 0)
          (let loop ([pos start])
            (and (<= pos len)
-                (let ([m (contains text pattern pos)])
+                (let ([m (string-contains haystack needle pos)])
                   (cond
                    [(not m) #f]
                    [(acceptable-match? text m (+ m plen) whole-word?) (cons m (+ m plen))]

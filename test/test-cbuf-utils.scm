@@ -1538,6 +1538,21 @@
   (test-assert "inside a word" (not (is-whole-word-match? "concat" 3 6)))
   (test-assert "prefix of a word" (not (is-whole-word-match? "cats" 0 3))))
 
+(test-group "ignoring case follows Unicode case folding"
+  (test-equal "fold-case keeps the length" 4 (string-length (fold-case "İIıi")))
+  (for-each
+   (lambda (case)
+     (let ([text (car case)] [pattern (cadr case)] [want (caddr case)])
+       (test-equal (format #f "~s in ~s" pattern text) want
+                   (find-pattern-in-text text pattern 0 #:case-insensitive? #t))))
+   '(("xI" "i" 1) ("xi" "I" 1)
+     ("xİ" "i" #f) ("xİ" "I" #f) ("xİ" "İ" 1)   ; dotted capital I
+     ("xı" "I" #f) ("xı" "i" #f) ("xı" "ı" 1)   ; dotless small i
+     ("xİ" "ı" #f)
+     ("xK" "k" 1) ("xk" "K" 1) ("xK" "K" 1)          ; the Kelvin sign is a K
+     ("xς" "σ" 1) ("xΣ" "ς" 1)                  ; final sigma is a sigma
+     ("abc" "B" 1) ("abÉ" "é" 2))))
+
 (test-end "cbuf-utils")
 
 ;;; Print summary if running interactively

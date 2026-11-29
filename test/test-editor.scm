@@ -1523,6 +1523,17 @@
     (test-equal "nor the accent on its own" "\"́\" not found" (editor-status-message st))
     (delete-file (editor-filename st))))
 
+(test-group "ignoring case keeps the Turkish i letters apart"
+  (let ([st (open-editor "İ ı i\n")])
+    (type! st '(ctrl . #\w) "I" 'enter)
+    (test-equal "^W for I passes the dotted capital and dotless small i" '(0 4) (cursor st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "I İ ı i\n")])
+    (type! st '(ctrl . #\\) "i" 'enter "Z" 'enter "a")
+    (test-equal "^\\ replaces only I and i" "Z İ ı Z\n" (buffer-text st))
+    (test-equal "two of them" "Replaced 2 occurrences" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
 (define (help-screen-lines)
   "The lines of the help screen"
   (let ([st (open-editor "x\n" #:width 100 #:height 300)])
