@@ -1408,6 +1408,27 @@
     (delete-file other)
     (delete-file name)))
 
+(test-group "the character at the cursor is always on screen"
+  (let ([st (open-editor "\t日a\n" #:width 9 #:height 6)])
+    (type! st 'right)
+    (let* ([screen (editor-screen st)]
+           [row (screen-row-string screen (screen-cursor-row screen))])
+      (test-assert "a wide character at the right edge scrolls into view"
+                   (string-contains row "日"))
+      (test-assert "with both its cells on screen" (<= (+ (screen-cursor-col screen) 2) 9)))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "abcdefgh日\n" #:width 9 #:height 6)])
+    (type! st 'end 'left)
+    (test-assert "also reached by moving left from the end of the line"
+                 (string-contains (screen-row-string (editor-screen st) 0) "日"))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "abcdefgh\tx\n" #:width 9 #:height 6)])
+    (type! st 'end 'left 'left)
+    (let ([screen (editor-screen st)])
+      (test-equal "a tab at the right edge needs only its first cell" 8
+                  (screen-cursor-col screen)))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!

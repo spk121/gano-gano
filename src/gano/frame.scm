@@ -44,6 +44,7 @@
   #:use-module (gano cbuf-basic)    ; Character buffer rendering, positioning
   #:use-module (gano rendering)     ; For make-default-sgr
   #:use-module (gano text-metrics)  ; text-metrics-render-line
+  #:use-module (gano wcwidth)       ; Width of the character at the cursor
   #:use-module (srfi srfi-1)        ; List utilities (for iota)
   #:use-module (srfi srfi-9)        ; Record types
   #:use-module (srfi srfi-11)       ; let-values
@@ -357,14 +358,31 @@
 
 ;;;; Frame Management
 
+(define (cursor-char-cells buf)
+  "The cells that must be on screen for the character at the cursor to
+   be seen: 2 for a double-width character, else 1 (a tab needs only its
+   first cell, and the end of the line one blank cell)"
+  (let* ([text (cbuf-text-cur buf)]
+         [index (cbuf-x-data->x-index buf (cbuf-x-data buf))])
+    (if (and (< index (string-length text))
+             (eqv? 2 (wcwidth (string-ref text index) (cbuf-cjk? buf))))
+        2
+        1)))
+
 (define (frame-update-frame buf frame)
   "Adjust frame so cursor is visible. If cursor is outside frame,
-   position cursor 1/3 from appropriate edge for smooth scrolling."
+   position cursor 1/3 from appropriate edge for smooth scrolling.
+   The whole of the character at the cursor must be visible: a
+   double-width character starting in the last column is not."
   (let ([x-frame (frame-x-start frame)]
         [y-frame (frame-y-start frame)]
         [height (frame-height frame)]
         [width (frame-width frame)]
         [x-cell (cbuf-x-cell buf)]
+        ;; the cursor character's last cell (a wide character cannot
+        ;; fit at all in a one-column frame)
+        [x-last (+ (cbuf-x-cell buf)
+                   (if (> (frame-width frame) 1) (- (cursor-char-cells buf) 1) 0))]
         [y (cbuf-line-cur buf)])
     
     ;; Vertical adjustments
@@ -377,8 +395,8 @@
         (set-frame-y-start! frame (max 0 y-frame-target))))
     
     ;; Horizontal adjustments
-    (when (>= x-cell (+ x-frame width))
-      (let ([x-frame-target (- x-cell (floor (* 2/3 width)))])
+    (when (>= x-last (+ x-frame width))
+      (let ([x-frame-target (- x-last (floor (* 2/3 width)))])
         (set-frame-x-start! frame (max 0 x-frame-target))))
     
     (when (< x-cell x-frame)
