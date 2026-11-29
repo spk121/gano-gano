@@ -1600,9 +1600,12 @@
   ;; Save undo state
   (when undo? (cbuf-save-undo! cbuf 'clear-buffer))  ; Loading is like clearing + inserting
 
-  ;; Detect line ending and final newline status
-  (let* ([detected-ending (string-detect-line-ending str)]
-         [split-result (string-split-lines-with-final-newline-info str)]
+  ;; Detect line ending and final newline status.  Lines are split at
+  ;; one separator only, the one saving joins them with, so that the
+  ;; text saved unchanged is the text loaded: other line-ending
+  ;; characters (a CR in an LF file, U+2028, U+2029) stay in their lines.
+  (let* ([detected-ending (string-file-line-separator str)]
+         [split-result (string-split-lines-at str detected-ending)]
          [lines (car split-result)]
          [has-final-newline? (cdr split-result)])
 

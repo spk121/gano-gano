@@ -415,6 +415,28 @@
   (test-assert "split-at-char on 100000 delimiters in under 2s"
                (< (seconds (lambda () (string-split-at-char (make-string 100000 #\,) #\,))) 2.0)))
 
+(test-group "the line separator of a file"
+  (test-equal "LF" "\n" (string-file-line-separator "a\nb\n"))
+  (test-equal "CRLF throughout" "\r\n" (string-file-line-separator "a\r\nb\r\n"))
+  (test-equal "CR alone" "\r" (string-file-line-separator "a\rb\r"))
+  (test-equal "mixed CRLF and LF: LF" "\n" (string-file-line-separator "a\r\nb\nc\r\n"))
+  (test-equal "CRs in an LF file: LF" "\n" (string-file-line-separator "a\rb\nc\n"))
+  (test-equal "a lone CR in a CRLF file: CRLF" "\r\n" (string-file-line-separator "a\rb\r\n"))
+  (test-equal "LF at the very start" "\n" (string-file-line-separator "\na\r\n"))
+  (test-equal "LS and PS are not separators" "\n" (string-file-line-separator "a b c"))
+  (test-equal "none: LF" "\n" (string-file-line-separator "abc"))
+  (test-equal "empty: LF" "\n" (string-file-line-separator "")))
+
+(test-group "splitting at one separator only"
+  (test-equal "LF" '(("a" "b") . #t) (string-split-lines-at "a\nb\n" "\n"))
+  (test-equal "no final separator" '(("a" "b") . #f) (string-split-lines-at "a\nb" "\n"))
+  (test-equal "other endings stay in the lines" '(("a\rb" "c d") . #t)
+              (string-split-lines-at "a\rb\nc d\n" "\n"))
+  (test-equal "CRLF" '(("a\rb" "c") . #t) (string-split-lines-at "a\rb\r\nc\r\n" "\r\n"))
+  (test-equal "just a separator" '(("") . #t) (string-split-lines-at "\n" "\n"))
+  (test-equal "two" '(("" "") . #t) (string-split-lines-at "\n\n" "\n"))
+  (test-equal "empty" '(("") . #f) (string-split-lines-at "" "\n")))
+
 (test-end "string-split")
 
 ;; Local Variables:

@@ -1333,6 +1333,32 @@
     (test-equal "and saving writes the newline" "no newline\n" (read-file (editor-filename st)))
     (delete-file (editor-filename st))))
 
+(test-group "a file saved unchanged is the file read"
+  (for-each
+   (lambda (case)
+     (let ([name (temp-file (cdr case))])
+       (save-buffer (make-editor-state #:filename name #:cbuf (load-buffer name)))
+       (test-equal (string-append (car case) ": untouched") (cdr case) (read-file name))
+       (let ([st (make-editor-state #:filename name #:cbuf (load-buffer name))])
+         (type! st "X")
+         (save-buffer st)
+         (test-equal (string-append (car case) ": with an edit elsewhere")
+                     (string-append "X" (cdr case)) (read-file name)))
+       (delete-file name)))
+   '(("LS and PS in lines" . "a b c\n")
+     ("a CR in an LF file" . "a\rb\nc\n")
+     ("CR CR LF" . "a\r\r\nb\n")
+     ("mixed CRLF and LF" . "a\r\nb\nc\r\n")
+     ("mixed LF and CRLF" . "a\nb\r\nc\n")
+     ("a lone CR in a CRLF file" . "a\rb\r\nc\r\n")
+     ("CRLF" . "a\r\nb\r\n")
+     ("CR" . "a\rb\r")
+     ("no final newline" . "a\nb")))
+  (let ([name (temp-file "a b\n")])
+    (test-equal "LS and PS do not split lines" 1
+                (cbuf-line-count (load-buffer name)))
+    (delete-file name)))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
