@@ -1582,8 +1582,9 @@
     (unless (eq? (cbuf-final-newline-policy cbuf) 'preserve)
       (cbuf-normalize-final-newline! cbuf))
 
-    ;; Reset cursor to beginning
+    ;; Reset cursor to beginning; the old selection was of the old text
     (cbuf-beginning-of-buffer! cbuf)
+    (cbuf-clear-mark! cbuf)
     (set-cbuf-modified?! cbuf #f)))  ; Loading resets modified flag
 
 (define (cbuf-save-to-string cbuf)

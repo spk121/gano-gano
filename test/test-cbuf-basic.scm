@@ -1627,5 +1627,14 @@
     (cbuf-delete-line! cbuf)
     (test-equal "a mark above stays" '(0 1) (mark-of cbuf))))
 
+(test-group "loading new text clears the mark"
+  (let ([cbuf (marked "a long first line\nsecond" 0 0 1 4)])
+    (cbuf-load-from-string! cbuf "x")
+    (test-assert "the old selection is gone" (not (cbuf-mark-set? cbuf)))
+    (test-equal "so no selection points past the new text" "" (cbuf-get-region-text cbuf)))
+  (let ([cbuf (marked "abc" 0 0 0 2)])
+    (cbuf-clear! cbuf)
+    (test-assert "as clearing the buffer does" (not (cbuf-mark-set? cbuf)))))
+
 (test-end "cbuf-basic")
 
