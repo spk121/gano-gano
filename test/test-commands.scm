@@ -769,4 +769,7 @@
 (test-group "^K r: searching and replacing"
   (check-group "^K r" '(("c" "search-ci") ("w" "search-word") ("s" "replace-sel") ("a" "replace-all"))))
 
+(test-group "^K f: the final newline"
+  (check-group "^K f" '(("p" "final-nl") ("a" "apply-fnl"))))
+
 (test-end "commands")

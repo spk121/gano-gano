@@ -1643,6 +1643,13 @@
     (test-equal "^K r a replaces every match" "a+b\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K f: the final newline"
+  (let ([st (open-editor "a")])
+    (type! st '(ctrl . #\k) "f" "p")
+    (test-equal "^K f p asks for the final newline policy"
+                "Final newline (always-add/never-add/preserve): " (editor-prompt-label st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

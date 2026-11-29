@@ -989,9 +989,11 @@
                   (let ([before (cbuf->text cbuf)])
                     (cbuf-set-final-newline-policy! cbuf (string->symbol policy))
                     (unless (equal? (cbuf->text cbuf) before)
-                      (set-cbuf-modified?! cbuf #t)))))
+                      (set-cbuf-modified?! cbuf #t))))
+                `(,MMAIN "^K f p"))
 (buffer-command "apply-fnl"   "Apply the final newline policy"
-                cbuf-normalize-final-newline!)
+                cbuf-normalize-final-newline!
+                `(,MMAIN "^K f a"))
 
 ;;; ---- Messages for results ---------------------------------------
 
