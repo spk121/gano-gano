@@ -824,17 +824,22 @@
 
 ;;; ---- Cut, copy and paste ----------------------------------------
 
-(buffer-command "cut"         "Cut the selected text" cbuf-cut-region!)
+(buffer-command "cut"         "Cut the selected text" cbuf-cut-region!
+                `(,MMAIN "^K x r"))
 (buffer-command "copy"        "Copy the selected text" cbuf-copy-region!
                 `(,MMAIN "A-6"))
 (buffer-command "paste"       "Paste the cut buffer" cbuf-paste!
                 `(,MMAIN "^U"))
-(buffer-command "paste-prev"  "Paste the previously cut text" cbuf-paste-previous!)
+(buffer-command "paste-prev"  "Paste the previously cut text" cbuf-paste-previous!
+                `(,MMAIN "^K x p"))
 (buffer-command "cut-line"    "Cut the current line" cbuf-cut-line!
                 `(,MMAIN "F9"))           ; F9, as in nano: ^K is the introducer
-(buffer-command "copy-line"   "Copy the current line" cbuf-copy-line!)
-(buffer-command "cut-word"    "Cut the word at the cursor" cbuf-cut-word!)
-(buffer-command "copy-word"   "Copy the word at the cursor" cbuf-copy-word!)
+(buffer-command "copy-line"   "Copy the current line" cbuf-copy-line!
+                `(,MMAIN "^K x l"))
+(buffer-command "cut-word"    "Cut the word at the cursor" cbuf-cut-word!
+                `(,MMAIN "^K x w"))
+(buffer-command "copy-word"   "Copy the word at the cursor" cbuf-copy-word!
+                `(,MMAIN "^K x c"))
 
 ;;; ---- Undo -------------------------------------------------------
 

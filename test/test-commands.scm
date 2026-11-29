@@ -763,4 +763,7 @@
 (test-group "^K t: transposing"
   (check-group "^K t" '(("b" "swap-char-b") ("f" "swap-char-f") ("p" "swap-prev") ("n" "swap-next"))))
 
+(test-group "^K x: cutting and copying"
+  (check-group "^K x" '(("r" "cut") ("w" "cut-word") ("l" "copy-line") ("c" "copy-word") ("p" "paste-prev"))))
+
 (test-end "commands")

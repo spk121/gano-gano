@@ -1628,6 +1628,15 @@
     (test-equal "^K t n swaps the line with the next" "two\none\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K x: cutting and copying"
+  (let ([st (open-editor "one two\n")])
+    (type! st '(ctrl . #\k) "x" "w")
+    (test-equal "^K x w cuts the word" " two\n" (buffer-text st))
+    (test-equal "into the clipboard" "one" (editor-clipboard st))
+    (type! st 'end '(ctrl . #\u))
+    (test-equal "which ^U pastes" " twoone\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
