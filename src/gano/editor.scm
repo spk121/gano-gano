@@ -73,6 +73,7 @@
             editor-clipboard
             editor-mode
             editor-commands
+            main-help-order
 
             load-buffer
             read-buffer
@@ -803,6 +804,85 @@
                  (pad (help-keys command mode) keys-width)
                  (command-help command)))
 
+;; The order of the commands in the editing part of the help screen.
+;; Each entry is a command name (a string or a symbol), (category TITLE)
+;; to start a group under a heading, or (separator) for a blank line.
+;; A main-mode command left out of the list still appears, at the end,
+;; under "Other commands".
+(define main-help-order
+  '((category "Files and exiting")
+    "save" "write-out" "exit" "discard"
+    (category "Help and commands")
+    "help" "command" "location" "redraw"
+    (category "Moving the cursor")
+    "forward" "back" "next-line" "prev-line" "line-start" "line-end"
+    "next-word" "prev-word" "next-para" "prev-para" "page-up" "page-down"
+    "first-line" "last-line"
+    (separator)
+    "home" "limit" "word-start" "word-end" "next-sent" "prev-sent"
+    (category "Going to a place")
+    "goto-line" "goto-col" "set-line" "set-index"
+    (category "Scrolling the view")
+    "scroll-up" "scroll-down" "scroll-left" "scroll-rt" "view-next" "view-prev"
+    "view-cursor" "view-page" "view-fwd" "view-back"
+    (category "Inserting")
+    "newline" "newl-indent" "tab" "insert-char" "insert-text" "set-text"
+    (category "Deleting")
+    "backspace" "delete" "del-word" "del-word-bk" "del-to-end" "del-to-bol"
+    "del-line" "del-region" "clear"
+    (category "Selecting")
+    "set-mark" "clear-mark" "swap-mark" "select-all" "select-line" "select-word"
+    "select-sent" "select-para" "sel-fwd-wrd" "sel-bk-word"
+    (category "Cut, copy and paste")
+    "cut-line" "copy" "paste" "cut" "cut-word" "copy-line" "copy-word" "paste-prev"
+    (category "Undo")
+    "undo" "redo"
+    (category "Search and replace")
+    "search" "search-back" "search-ci" "search-word" "replace" "replace-sel" "replace-all"
+    (category "Lines")
+    "dup-line" "join-lines" "line-up" "line-down" "swap-prev" "swap-next" "center"
+    "sort-lines"
+    (category "Characters")
+    "swap-char-b" "swap-char-f" "normalize"
+    (category "Indentation and comments")
+    "indent" "outdent" "indent-reg" "outdent-reg" "align" "comment" "comment-reg"
+    "uncomment" "set-comment"
+    (category "Case")
+    "upcase" "downcase" "capitalize" "titlecase"
+    (category "Whitespace")
+    "tabify" "untabify" "tabify-reg" "untabify-rg" "trim-trail" "trim-region"
+    (category "Margins and the final newline")
+    "set-home" "set-limit" "final-nl" "apply-fnl"))
+
+(define (help-order-name entry)
+  "The command name an entry of main-help-order names, or #f for a
+   heading or separator"
+  (cond [(string? entry) entry]
+        [(symbol? entry) (symbol->string entry)]
+        [else #f]))
+
+(define (main-help-lines main-commands keys-width)
+  "The editing part of the help screen: the commands in main-help-order,
+   with its headings, and then any main-mode command it leaves out"
+  (let* ([listed (filter-map help-order-name main-help-order)]
+         [entry-line (lambda (name)
+                       (let ([c (command-table-ref editor-commands name)])
+                         (if (and c (command-in-mode? c MMAIN))
+                             (list (help-entry c MMAIN keys-width))
+                             '())))]
+         [others (filter (lambda (c) (not (member (command-name c) listed))) main-commands)])
+    (append
+     (append-map (lambda (entry)
+                   (match entry
+                     [('category title) (list "" title)]
+                     [('separator) (list "")]
+                     [_ (entry-line (help-order-name entry))]))
+                 main-help-order)
+     (if (null? others)
+         '()
+         (cons* "" "Other commands"
+                (map (lambda (c) (help-entry c MMAIN keys-width)) others))))))
+
 (define (prompt-shortcut-mode command)
   "The first prompt mode in which COMMAND has a shortcut, or #f"
   (find (lambda (mode) (and (not (memq mode (list MMAIN MHELP)))
@@ -830,11 +910,8 @@
             ""
             "^ means Ctrl and A- means Alt; ^K s a means ^K, then s, then a (^G,"
             "Space or Enter after ^K cancels it).  A-x runs any command by name, and"
-            "Tab completes the name.  Close this help with ^G, ^X or q."
-            ""
-            "Editing"
-            "")
-      (map (lambda (c) (help-entry c MMAIN keys-width)) main-commands)
+            "Tab completes the name.  Close this help with ^G, ^X or q.")
+      (main-help-lines main-commands keys-width)
       (list "" "At a prompt" "")
       (map (lambda (c) (help-entry c (prompt-shortcut-mode c) keys-width)) prompt-commands))
      "\n")))
