@@ -586,6 +586,7 @@
          [la (list-ref metrics a)]
          [lb (list-ref metrics (+ a 1))])
     (set-cbuf-text-metrics! cbuf (append (take metrics a) (list lb la) (drop metrics (+ a 2))))
+    (cbuf-swap-mark-lines! cbuf a (+ a 1))
     (set-cbuf-modified?! cbuf #t)))
 
 (define* (cbuf-move-line-up! cbuf #:key (undo? #t))

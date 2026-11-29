@@ -537,3 +537,38 @@
     (test-equal "sentence" "Two three." (cbuf-get-region-text b))))
 
 (test-end "cbuf-extra-strict")
+
+;;; =================================================================
+;;; THE MARK STAYS ON ITS TEXT
+;;; =================================================================
+
+(test-begin "cbuf-extra-mark")
+
+(define (marked text line x mark-line mark-x)
+  "A cbuf holding TEXT with the cursor at LINE, X and the mark at
+   MARK-LINE, MARK-X"
+  (let ([cbuf (make-cbuf #:initial-text text)])
+    (cbuf-set-y! cbuf mark-line)
+    (cbuf-set-x! cbuf mark-x 'data)
+    (cbuf-set-mark! cbuf)
+    (cbuf-set-y! cbuf line)
+    (cbuf-set-x! cbuf x 'data)
+    cbuf))
+
+(define (mark-of cbuf) (list (cbuf-mark-line cbuf) (cbuf-mark-x-data cbuf)))
+
+(test-group "swapping lines takes the mark with its line"
+  (let ([cbuf (marked "aa\nbbb\ncccc" 2 0 2 3)])
+    (cbuf-swap-current-and-previous-line! cbuf)
+    (test-equal "swap with the previous line" '(1 3) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 2 0 1 2)])
+    (cbuf-swap-current-and-previous-line! cbuf)
+    (test-equal "the previous line's mark goes down" '(2 2) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 0 0 0 2)])
+    (cbuf-swap-current-and-following-line! cbuf)
+    (test-equal "swap with the following line" '(1 2) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 0 0 1 3)])
+    (cbuf-swap-current-and-following-line! cbuf)
+    (test-equal "which takes its mark up" '(0 3) (mark-of cbuf))))
+
+(test-end "cbuf-extra-mark")

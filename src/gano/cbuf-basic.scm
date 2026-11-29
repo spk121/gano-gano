@@ -72,6 +72,7 @@
 
     ;; String operations
     cbuf-insert-string!
+    cbuf-swap-mark-lines!
     cbuf-delete-region!
 
     ;; Mark/selection operations
@@ -851,6 +852,14 @@
         (set-cbuf-mark-x-data! cbuf (+ start-x (- mark-x end-x)))]
        [else
         (set-cbuf-mark-line! cbuf (- mark-line (- end-line start-line)))]))))
+
+(define (cbuf-swap-mark-lines! cbuf a b)
+  "Lines A and B have changed places: a mark on one of them goes with
+   its line to the other"
+  (when (cbuf-mark-set? cbuf)
+    (cond
+     [(= (cbuf-mark-line cbuf) a) (set-cbuf-mark-line! cbuf b)]
+     [(= (cbuf-mark-line cbuf) b) (set-cbuf-mark-line! cbuf a)])))
 
 ;;; =================================================================
 ;;; CHARACTER OPERATIONS

@@ -634,4 +634,18 @@
     (cbuf-delete-to-beginning-of-line! cbuf)
     (test-equal "a mark at the end of the line" '(0 4) (mark-of cbuf))))
 
+(test-group "moving a line takes the mark with it"
+  (let ([cbuf (marked "aa\nbbb\ncccc" 2 0 2 3)])
+    (cbuf-move-line-up! cbuf)
+    (test-equal "a mark on the moved line goes up with it" '(1 3) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 2 0 1 2)])
+    (cbuf-move-line-up! cbuf)
+    (test-equal "a mark on the line it passes goes down" '(2 2) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 0 0 0 1)])
+    (cbuf-move-line-down! cbuf)
+    (test-equal "moving down" '(1 1) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 0 0 2 4)])
+    (cbuf-move-line-down! cbuf)
+    (test-equal "a mark on another line stays" '(2 4) (mark-of cbuf))))
+
 (test-end "cbuf-standard")

@@ -559,7 +559,8 @@
                [new-metrics-list (list-update 
                                   (list-update metrics-list prev-line current-metrics)
                                   current-line prev-metrics)])
-          (set-cbuf-text-metrics! cbuf new-metrics-list))
+          (set-cbuf-text-metrics! cbuf new-metrics-list)
+          (cbuf-swap-mark-lines! cbuf prev-line current-line))
         
         ;; Move cursor up with the line content
         (cbuf-set-y! cbuf prev-line)
@@ -587,7 +588,8 @@
                [new-metrics-list (list-update 
                                   (list-update metrics-list current-line next-metrics)
                                   next-line current-metrics)])
-          (set-cbuf-text-metrics! cbuf new-metrics-list))
+          (set-cbuf-text-metrics! cbuf new-metrics-list)
+          (cbuf-swap-mark-lines! cbuf current-line next-line))
         
         ;; Move cursor down with the line content
         (cbuf-set-y! cbuf next-line)
