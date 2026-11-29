@@ -1584,6 +1584,12 @@
     (test-equal "^K g c to a column" '(1 2) (cursor st))
     (delete-file (editor-filename st))))
 
+(test-group "^K v: viewing"
+  (let ([st (open-editor "a\nb\n")])
+    (type! st '(ctrl . #\k) "v" "p")
+    (test-eq "^K v p asks for a page number" MGOTOLINE (editor-mode st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

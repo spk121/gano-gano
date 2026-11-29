@@ -718,7 +718,8 @@
 (frame-command "view-prev"   "Show the previous page"
                (lambda (cbuf frame) (frame-preceding-page cbuf frame 1))
                `(,MMAIN "A-pageup") `(,MHELP "pageup" "^Y" "A-space"))
-(frame-command "view-cursor" "Scroll so the cursor can be seen" frame-update-frame)
+(frame-command "view-cursor" "Scroll so the cursor can be seen" frame-update-frame
+                `(,MMAIN "^K v c"))
 
 ;; Redrawing is wanted wherever the screen can be garbled (by noise on
 ;; a serial line, or another program's output): in every mode.
@@ -733,19 +734,22 @@
                (view-procedure
                 (lambda (cbuf frame page)
                   (frame-page-position-absolute cbuf frame (- page 1))))
-               #:inputs (list (ask 'integer "Enter page number" #:mode MGOTOLINE))))
+               #:inputs (list (ask 'integer "Enter page number" #:mode MGOTOLINE))
+               #:modes `((,MMAIN "^K v p"))))
 (command-table-add!
  standard-commands
  (make-command "view-fwd"    "Show a page N pages on"
                (view-procedure
                 (lambda (cbuf frame n) (frame-page-position-forward cbuf frame n)))
-               #:inputs (list (ask 'integer "Number of pages forward" #:mode MGOTOLINE))))
+               #:inputs (list (ask 'integer "Number of pages forward" #:mode MGOTOLINE))
+               #:modes `((,MMAIN "^K v f"))))
 (command-table-add!
  standard-commands
  (make-command "view-back"   "Show a page N pages back"
                (view-procedure
                 (lambda (cbuf frame n) (frame-page-position-backward cbuf frame n)))
-               #:inputs (list (ask 'integer "Number of pages back" #:mode MGOTOLINE))))
+               #:inputs (list (ask 'integer "Number of pages back" #:mode MGOTOLINE))
+               #:modes `((,MMAIN "^K v b"))))
 
 ;;; ---- Inserting and deleting -------------------------------------
 

@@ -745,4 +745,7 @@
                         ("h" "home") ("m" "limit") ("a" "word-start") ("e" "word-end")
                         ("n" "next-sent") ("p" "prev-sent") ("t" "first-line") ("b" "last-line"))))
 
+(test-group "^K v: viewing"
+  (check-group "^K v" '(("c" "view-cursor") ("p" "view-page") ("f" "view-fwd") ("b" "view-back"))))
+
 (test-end "commands")
