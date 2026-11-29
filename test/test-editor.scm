@@ -1305,6 +1305,24 @@
     (test-assert "unmodified again" (not (editor-modified? st)))
     (delete-file (editor-filename st))))
 
+(test-group "a key that changes nothing is not an undo step"
+  (let ([st (open-editor "one\ntwo\n")])
+    (type! st 'end "X" '(alt . #\a) 'down)
+    (handle-key st (make-key #:symbol 'tab #:shift? #t))     ; nothing to outdent
+    (set-editor-status-message! st "")
+    (type! st '(alt . #\u))
+    (test-equal "undo takes back the last real edit" "one\ntwo\n" (buffer-text st))
+    (test-assert "leaving the buffer unmodified" (not (editor-modified? st)))
+    (type! st '(alt . #\e))
+    (test-equal "and redo puts it back" "oneX\ntwo\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "a\nb\n")])
+    (type! st '(alt . #\a) 'down '(alt . #\x) "sort-lines" 'enter)
+    (test-assert "sorting sorted lines leaves the buffer unmodified" (not (editor-modified? st)))
+    (type! st '(alt . #\u))
+    (test-equal "with nothing to undo" "Nothing to undo" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!

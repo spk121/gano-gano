@@ -1636,5 +1636,33 @@
     (cbuf-clear! cbuf)
     (test-assert "as clearing the buffer does" (not (cbuf-mark-set? cbuf)))))
 
+(test-group "an edit that changes nothing leaves no undo step"
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-clear-undo-history! cbuf) (set-cbuf-modified?! cbuf #f)
+    (cbuf-call-dropping-empty-undo cbuf
+      (lambda () (cbuf-delete-region! cbuf 0 1 0 1) (set-cbuf-modified?! cbuf #t)))
+    (test-assert "the empty step is dropped" (not (cbuf-can-undo? cbuf)))
+    (test-assert "and the modified flag put back" (not (cbuf-modified? cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-insert-char! cbuf #\x)
+    (cbuf-undo cbuf)
+    (cbuf-call-dropping-empty-undo cbuf (lambda () (cbuf-delete-region! cbuf 0 1 0 1)))
+    (test-assert "the redo history survives it" (cbuf-can-redo? cbuf))
+    (cbuf-redo! cbuf)
+    (test-equal "and redo still works" "xabc" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (test-equal "the thunk's value is returned" 42
+                (cbuf-call-dropping-empty-undo cbuf (lambda () (cbuf-insert-char! cbuf #\x) 42)))
+    (test-assert "a real edit keeps its step" (cbuf-can-undo? cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-call-dropping-empty-undo cbuf
+      (lambda () (cbuf-insert-char! cbuf #\x) (cbuf-backspace! cbuf #:undo? #f)))
+    (test-assert "one that puts the text back as it was is dropped too"
+                 (not (cbuf-can-undo? cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-call-dropping-empty-undo cbuf
+      (lambda () (cbuf-insert-char! cbuf #\x) (cbuf-insert-char! cbuf #\y)))
+    (test-equal "two steps are left alone" 2 (length (cbuf-undo-list cbuf)))))
+
 (test-end "cbuf-basic")
 

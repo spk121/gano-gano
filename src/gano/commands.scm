@@ -339,7 +339,9 @@
 
 (define (run-command command context . values)
   "Run COMMAND on CONTEXT with VALUES, one for each of its inputs.
-   Returns what the command procedure returns."
+   Returns what the command procedure returns.  A command that turns
+   out to change nothing leaves no undo step (and does not mark the
+   buffer modified)."
   (let ([inputs (command-inputs command)])
     (unless (= (length values) (length inputs))
       (error (format #f "~a takes ~a input(s)" (command-name command) (length inputs))
@@ -350,7 +352,9 @@
                                  (command-input-kind input))
                          value)))
               inputs values)
-    (apply (command-procedure command) context values)))
+    (cbuf-call-dropping-empty-undo
+     (command-context-cbuf context)
+     (lambda () (apply (command-procedure command) context values)))))
 
 ;;; =================================================================
 ;;; TABLES

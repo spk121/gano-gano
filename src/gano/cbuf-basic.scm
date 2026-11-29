@@ -73,6 +73,7 @@
     ;; String operations
     cbuf-insert-string!
     cbuf-swap-mark-lines!
+    cbuf-call-dropping-empty-undo
     cbuf-delete-region!
 
     ;; Mark/selection operations
@@ -325,6 +326,43 @@
         (apply-line-patches! cbuf patches)
         (cbuf-restore-base-state! cbuf base-after)
         (push-undo-record! cbuf undo-record)))))
+
+;;; An edit that turns out to change nothing should leave no undo step:
+;;; undoing it would do nothing, and recording it would have cleared the
+;;; redo history and (for some edits) marked the buffer modified.
+
+(define (same-content? lines-before lines-after)
+  "Do the line lists LINES-BEFORE and LINES-AFTER hold the same text and
+   attributes?  (Lines an edit did not touch are the same objects.)"
+  (and (= (length lines-before) (length lines-after))
+       (every (lambda (a b)
+                (or (eq? a b)
+                    (and (string=? (text-metrics-string a) (text-metrics-string b))
+                         (equal? (text-metrics-sgr-list a) (text-metrics-sgr-list b)))))
+              lines-before lines-after)))
+
+(define (cbuf-call-dropping-empty-undo cbuf thunk)
+  "Call THUNK, which edits CBUF, and return its value.  If THUNK records
+   exactly one undo step but leaves the buffer's content (its lines,
+   final newline and line ending) as it was, the step is dropped, and
+   the redo history and modified flag are put back as they were."
+  (let ([undo-before (cbuf-undo-list cbuf)]
+        [redo-before (cbuf-redo-list cbuf)]
+        [modified-before (cbuf-modified? cbuf)]
+        [lines-before (cbuf-text-metrics cbuf)]
+        [final-newline-before (cbuf-final-newline? cbuf)]
+        [line-ending-before (cbuf-line-ending cbuf)])
+    (let ([result (thunk)]
+          [undo-after (cbuf-undo-list cbuf)])
+      (when (and (pair? undo-after)
+                 (eq? (cdr undo-after) undo-before)
+                 (equal? (cbuf-final-newline? cbuf) final-newline-before)
+                 (equal? (cbuf-line-ending cbuf) line-ending-before)
+                 (same-content? lines-before (cbuf-text-metrics cbuf)))
+        (set-cbuf-undo-list! cbuf undo-before)
+        (set-cbuf-redo-list! cbuf redo-before)
+        (set-cbuf-modified?! cbuf modified-before))
+      result)))
 
 (define (cbuf-can-redo? cbuf)
   "Return #t if there are undone operations that can be redone"
