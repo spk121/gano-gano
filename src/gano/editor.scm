@@ -745,12 +745,18 @@
                  (pad (string-join (command-shortcuts command mode) " ") 16)
                  (command-help command)))
 
+(define (prompt-shortcut-mode command)
+  "The first prompt mode in which COMMAND has a shortcut, or #f"
+  (find (lambda (mode) (and (not (memq mode (list MMAIN MHELP)))
+                            (pair? (command-shortcuts command mode))))
+        (command-modes command)))
+
 (define (help-text)
-  "The help screen's text, made from the command table"
-  (let ([prompt-commands
-         (filter (lambda (c) (and (not (command-in-mode? c MMAIN))
-                                  (not (command-in-mode? c MHELP))))
-                 (command-table-commands editor-commands))])
+  "The help screen's text, made from the command table.  A command with
+   keys at a prompt is listed again with those keys under \"At a
+   prompt\"."
+  (let ([prompt-commands (filter prompt-shortcut-mode
+                                 (command-table-commands editor-commands))])
     (string-join
      (append
       (list "gano help"
@@ -762,7 +768,7 @@
             "")
       (map (lambda (c) (help-entry c MMAIN)) (command-table-commands editor-commands MMAIN))
       (list "" "At a prompt" "")
-      (map (lambda (c) (help-entry c (car (command-modes c)))) prompt-commands))
+      (map (lambda (c) (help-entry c (prompt-shortcut-mode c))) prompt-commands))
      "\n")))
 
 (define (cmd-help state)
@@ -814,6 +820,21 @@
                   [else (message! state "No command called \"~a\"" name)])))
              #:mode MEXTCMD))
 
+;; --- Jumping to the first or last line from a prompt ---
+
+(define (jump-command name proc)
+  "The editor's version of the standard command NAME, with the same
+   modes and shortcuts: PROC moves the cursor.  Used at a prompt (^Y,
+   ^V while searching, say), it closes the prompt first, as nano does."
+  (let ([standard (command-table-ref standard-commands name)])
+    (make-command name (command-help standard)
+                  (lambda (ctx)
+                    (let ([state (command-context-editor ctx)])
+                      (set-editor-prompt! state #f)
+                      (proc (editor-cbuf state))))
+                  #:modes (map (lambda (mode) (cons mode (command-shortcuts standard mode)))
+                               (command-modes standard)))))
+
 (define editor-commands
   (command-table-override
    standard-commands
@@ -856,7 +877,9 @@
     (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
     (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
     (editor-command "undo"      "Undo the last change" cmd-undo "A-u")
-    (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e"))))
+    (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e")
+    (jump-command "first-line" cbuf-beginning-of-buffer!)
+    (jump-command "last-line" cbuf-end-of-buffer!))))
 
 (define (command-context state)
   "What commands act on: the help text while it is shown, else the buffer"
