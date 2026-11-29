@@ -1534,6 +1534,16 @@
                                   "normalize   ^K n"))
     (delete-file (editor-filename st))))
 
+(test-group "^K s selects"
+  (let ([st (open-editor "one two\nthree\n")])
+    (type! st '(ctrl . #\k) "s" "l" '(alt . #\6))
+    (test-equal "^K s l selects the line" "one two" (editor-clipboard st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "one two\nthree\n")])
+    (type! st 'right '(ctrl . #\k) "s" "w" '(alt . #\6))
+    (test-equal "^K s w the word" "one" (editor-clipboard st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

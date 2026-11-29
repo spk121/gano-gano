@@ -784,17 +784,22 @@
                 `(,MMAIN "^^" "A-a"))
 (buffer-command "clear-mark"  "Stop selecting text" cbuf-clear-mark!)
 (buffer-command "swap-mark"   "Swap the cursor and the mark" cbuf-exchange-point-and-mark!)
-(buffer-command "select-all"  "Select the whole buffer" cbuf-select-all!)
-(buffer-command "select-line" "Select the current line" cbuf-select-line!)
-(buffer-command "select-word" "Select the word at the cursor" cbuf-select-word!)
-(buffer-command "select-sent" "Select the current sentence" cbuf-select-sentence!)
-(buffer-command "select-para" "Select the current paragraph" cbuf-select-paragraph!)
+(buffer-command "select-all"  "Select the whole buffer" cbuf-select-all!
+                `(,MMAIN "^K s a"))
+(buffer-command "select-line" "Select the current line" cbuf-select-line!
+                `(,MMAIN "^K s l"))
+(buffer-command "select-word" "Select the word at the cursor" cbuf-select-word!
+                `(,MMAIN "^K s w"))
+(buffer-command "select-sent" "Select the current sentence" cbuf-select-sentence!
+                `(,MMAIN "^K s s"))
+(buffer-command "select-para" "Select the current paragraph" cbuf-select-paragraph!
+                `(,MMAIN "^K s p"))
 (buffer-command "sel-fwd-wrd" "Extend the selection one word forward"
                 cbuf-extend-selection-forward-word!
-                `(,MMAIN "C-S-right"))
+                `(,MMAIN "C-S-right" "^K s f"))
 (buffer-command "sel-bk-word" "Extend the selection one word back"
                 cbuf-extend-selection-backward-word!
-                `(,MMAIN "C-S-left"))
+                `(,MMAIN "C-S-left" "^K s b"))
 
 ;;; ---- Cut, copy and paste ----------------------------------------
 

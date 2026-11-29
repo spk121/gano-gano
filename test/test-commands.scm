@@ -25,6 +25,13 @@
   (cbuf-set-mark! cbuf)
   (cbuf-set-y! cbuf line2) (cbuf-set-x! cbuf x2 'data))
 (define (noop ctx) 'ran)
+(define (check-group prefix bindings)
+  "Check that each (LETTER NAME) of BINDINGS is PREFIX LETTER in main mode"
+  (for-each (lambda (b)
+              (test-equal (string-append prefix " " (car b)) (cadr b)
+                          (let ([c (command-table-key-ref standard-commands MMAIN (car b) prefix)])
+                            (and c (command-name c)))))
+            bindings))
 
 (test-begin "commands")
 
@@ -720,5 +727,10 @@
 (test-group "^K n normalizes the line"
   (test-equal "the standard table binds it" "normalize"
               (command-name (command-table-key-ref standard-commands MMAIN "n" #t))))
+
+(test-group "^K s: selecting"
+  (check-group "^K s" '(("a" "select-all") ("l" "select-line") ("w" "select-word")
+                        ("s" "select-sent") ("p" "select-para") ("f" "sel-fwd-wrd")
+                        ("b" "sel-bk-word"))))
 
 (test-end "commands")
