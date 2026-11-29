@@ -762,7 +762,8 @@
                 cbuf-insert-string!)
 (buffer-command "newline"     "Insert a line break" cbuf-insert-newline!
                 `(,MMAIN "enter"))
-(buffer-command "newl-indent" "Insert a line break and indent" cbuf-newline-and-indent!)
+(buffer-command "newl-indent" "Insert a line break and indent" cbuf-newline-and-indent!
+                `(,MMAIN "^K l i"))
 ;; No shortcut: the Tab key types a tab character, as in nano
 (buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!)
 (buffer-command "delete"      "Delete the character under the cursor" delete-joining!
@@ -771,7 +772,8 @@
                 `(,MMAIN "backspace"))
 (buffer-command "del-line"    "Delete the current line" cbuf-delete-line!
                 `(,MMAIN "^K d l"))
-(buffer-command "join-lines"  "Join this line and the next" cbuf-join-lines!)
+(buffer-command "join-lines"  "Join this line and the next" cbuf-join-lines!
+                `(,MMAIN "^K l j"))
 (buffer-command "del-word"    "Delete the word after the cursor" cbuf-delete-word-forward!
                 `(,MMAIN "C-delete" "^K d w"))
 (buffer-command "del-word-bk" "Delete the word before the cursor" cbuf-delete-word-backward!
@@ -878,11 +880,11 @@
 ;;; ---- Lines ------------------------------------------------------
 
 (buffer-command "dup-line"    "Duplicate the current line" cbuf-duplicate-line!
-                `(,MMAIN "A-d"))
+                `(,MMAIN "A-d" "^K l d"))
 (buffer-command "line-up"     "Move the current line up" cbuf-move-line-up!
-                `(,MMAIN "A-S-up"))
+                `(,MMAIN "A-S-up" "^K l u"))
 (buffer-command "line-down"   "Move the current line down" cbuf-move-line-down!
-                `(,MMAIN "A-S-down"))
+                `(,MMAIN "A-S-down" "^K l n"))
 (buffer-command "swap-prev"   "Swap this line with the one above"
                 cbuf-swap-current-and-previous-line!)
 (buffer-command "swap-next"   "Swap this line with the one below"
@@ -898,8 +900,10 @@
 (buffer-command "center"      "Center the current line"
                 (lambda (cbuf)
                   (cbuf-center-line! cbuf #:home (cbuf-home-pos cbuf)
-                                     #:limit (cbuf-limit-pos cbuf))))
-(buffer-command "sort-lines"  "Sort the lines of the region" cbuf-sort-lines-in-region!)
+                                     #:limit (cbuf-limit-pos cbuf)))
+                `(,MMAIN "^K l c"))
+(buffer-command "sort-lines"  "Sort the lines of the region" cbuf-sort-lines-in-region!
+                `(,MMAIN "^K l s"))
 
 ;;; ---- Indentation and comments -----------------------------------
 

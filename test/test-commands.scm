@@ -303,8 +303,8 @@
               (command-name (command-table-key-ref standard-commands MGOTOLINE "^V")))
   (test-eq "plain letters are not shortcuts" #f
            (command-table-key-ref standard-commands MMAIN "a"))
-  (test-assert "some commands are run only by name"
-               (command-extended-only? (std "sort-lines") MMAIN)))
+  (test-assert "a command with no shortcut is run only by name"
+               (command-extended-only? (make-command "by-name" "h" noop) MMAIN)))
 
 (test-group "standard table: inputs"
   (let ([kinds (lambda (name) (map command-input-kind (command-inputs (std name))))])
@@ -756,5 +756,8 @@
 
 (test-group "^K w: whitespace"
   (check-group "^K w" '(("t" "tabify") ("u" "untabify") ("r" "tabify-reg") ("e" "untabify-rg") ("x" "trim-trail") ("s" "trim-region"))))
+
+(test-group "^K l: lines"
+  (check-group "^K l" '(("d" "dup-line") ("j" "join-lines") ("c" "center") ("s" "sort-lines") ("i" "newl-indent") ("u" "line-up") ("n" "line-down"))))
 
 (test-end "commands")

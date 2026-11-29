@@ -1612,6 +1612,16 @@
     (test-equal "^K w x deletes trailing whitespace" "a\nb\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K l: lines"
+  (let ([st (open-editor "one\ntwo\n")])
+    (type! st '(ctrl . #\k) "l" "d")
+    (test-equal "^K l d duplicates the line" "one\none\ntwo\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "l" "j")
+    (test-equal "^K l j joins it with the next" "one\nonetwo\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "l" "u")
+    (test-equal "^K l u moves it up" "onetwo\none\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
