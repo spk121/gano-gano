@@ -1046,9 +1046,10 @@
     (editor-command "search-back" "Search backward for text, wrapping"
                     (lambda (state) (cmd-search state #t)) "A-q")
     (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g" "^K g l")
-    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9")
-    (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
-    (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
+    ;; Shift+Delete, Ctrl+Insert and Shift+Insert as in old Windows (CUA)
+    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9" "S-delete")
+    (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6" "C-insert")
+    (editor-command "paste"     "Paste the cut text" cmd-paste "^U" "S-insert")
     (editor-command "undo"      "Undo the last change" cmd-undo "A-u")
     (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e")
     (jump-command "first-line" cbuf-beginning-of-buffer!)
