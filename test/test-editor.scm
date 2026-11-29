@@ -1167,6 +1167,20 @@
     (test-equal "nor into a prompt" (string #\xe9) (editor-prompt-input st))
     (delete-file (editor-filename st))))
 
+(test-group "the selection keeps its text while typing before it"
+  (let ([st (open-editor "abcdef\n")])
+    (type! st 'right 'right 'right '(alt . #\a) 'end 'home "XX")
+    (test-equal "typing on the mark's line" "XXabcdef\n" (buffer-text st))
+    (type! st '(ctrl . #\k))
+    (test-equal "^K then cuts the text that was selected, cursor to mark" "abc" (editor-clipboard st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "ab\ncdef\n")])
+    (type! st 'down 'right 'right '(alt . #\a) 'up 'end 'enter "Z" 'backspace 'backspace 'delete)
+    (test-equal "Enter, backspace and a line join" "abcdef\n" (buffer-text st))
+    (type! st 'end '(alt . #\6))
+    (test-equal "leave the selection on the same text" "ef" (editor-clipboard st))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
