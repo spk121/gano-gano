@@ -241,13 +241,59 @@
   "The cbuf read-buffer returns for FILENAME"
   (let-values ([(cbuf valid?) (read-buffer filename)]) cbuf))
 
+(define (current-umask)
+  (let ([mask (umask 0)]) (umask mask) mask))
+
+(define (write-file-safely filename write!)
+  "Write FILENAME (UTF-8) by calling WRITE! with a port, so that a failure
+   part way (a full disk, say) cannot leave it half written.  The text
+   goes to a temporary file in the same directory, which is flushed to
+   the disk and then renamed over FILENAME, taking its permissions (and,
+   for root, its owner); a new file gets the permissions the umask
+   allows.  If anything fails before the rename, FILENAME is untouched
+   and the temporary file is removed.
+
+   Renaming would break a symbolic link or a hard link, and change the
+   owner of someone else's file, so those (and a file in a directory we
+   cannot create files in) are written in place, as before."
+  (let* ([info (false-if-exception (lstat filename))]
+         [replace? (or (not info)
+                       (and (eq? (stat:type info) 'regular)
+                            (= (stat:nlink info) 1)
+                            (or (zero? (getuid)) (= (stat:uid info) (getuid)))))]
+         [temp (and replace?
+                    (false-if-exception
+                     (mkstemp (string-append (dirname filename) "/." (basename filename)
+                                             ".gano-XXXXXX"))))])
+    (if temp
+        (let ([temp-name (port-filename temp)])
+          (catch #t
+            (lambda ()
+              (set-port-encoding! temp "UTF-8")
+              (write! temp)
+              (force-output temp)
+              (fsync temp)
+              (if info
+                  (begin
+                    (chmod temp (stat:perms info))
+                    (when (zero? (getuid))
+                      (chown temp (stat:uid info) (stat:gid info))))
+                  (chmod temp (logand #o666 (lognot (current-umask)))))
+              (close-port temp)
+              (rename-file temp-name filename))
+            (lambda args
+              (false-if-exception (close-port temp))
+              (false-if-exception (delete-file temp-name))
+              (apply throw args))))
+        (call-with-output-file filename
+          (lambda (port) (write! port) (force-output port) (fsync port))
+          #:encoding "UTF-8"))))
+
 (define (save-buffer state)
   "Write the buffer to the editor's file and report it in the status line."
   (let ([filename (editor-filename state)]
         [cbuf (editor-cbuf state)])
-    (call-with-output-file filename
-      (lambda (port) (put-string port (cbuf->text cbuf)))
-      #:encoding "UTF-8")
+    (write-file-safely filename (lambda (port) (put-string port (cbuf->text cbuf))))
     (set-cbuf-modified?! cbuf #f)
     (set-editor-saved-undo-top! state (undo-top cbuf))
     (when (equal? filename (editor-bad-utf-8-file state))

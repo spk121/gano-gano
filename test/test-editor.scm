@@ -1359,6 +1359,55 @@
                 (cbuf-line-count (load-buffer name)))
     (delete-file name)))
 
+(test-group "saving cannot leave a file half written"
+  (define write-file-safely (@@ (gano editor) write-file-safely))
+  (define (leftovers name)
+    ;; temporary files of NAME's left in its directory
+    (let ([prefix (string-append "." (basename name) ".gano-")])
+      ((@ (ice-9 ftw) scandir) (dirname name) (lambda (f) (string-prefix? prefix f)))))
+  (let ([name (temp-file "original\n")])
+    (test-error "a write that fails part way" #t
+                (write-file-safely name (lambda (port) (put-string port "part") (error "disk full"))))
+    (test-equal "leaves the file as it was" "original\n" (read-file name))
+    (test-equal "and no temporary file" '() (leftovers name))
+    (let ([st (make-editor-state #:filename name #:cbuf (load-buffer name))])
+      (type! st "new ")
+      (save-buffer st))
+    (test-equal "a save writes the new text" "new original\n" (read-file name))
+    (test-equal "leaving no temporary file" '() (leftovers name))
+    (delete-file name))
+  (let ([name (temp-file "x\n")])
+    (chmod name #o640)
+    (save-buffer (make-editor-state #:filename name #:cbuf (load-buffer name)))
+    (test-eqv "the file's permissions are kept" #o640 (stat:perms (stat name)))
+    (delete-file name))
+  (let ([name (temp-file #f)]
+        [old-mask (umask #o027)])
+    (save-buffer (make-editor-state #:filename name #:cbuf (make-cbuf #:initial-text "new")))
+    (umask old-mask)
+    (test-eqv "a new file gets what the umask allows" #o640 (stat:perms (stat name)))
+    (delete-file name))
+  (let* ([target (temp-file "old\n")]
+         [link (string-append target ".link")])
+    (symlink target link)
+    (let ([st (make-editor-state #:filename link #:cbuf (load-buffer link))])
+      (type! st "X")
+      (save-buffer st))
+    (test-eq "a symbolic link stays a link" 'symlink (stat:type (lstat link)))
+    (test-equal "and the file it points to is written" "Xold\n" (read-file target))
+    (delete-file link)
+    (delete-file target))
+  (let* ([name (temp-file "old\n")]
+         [other (string-append name ".other")])
+    (link name other)
+    (let ([st (make-editor-state #:filename name #:cbuf (load-buffer name))])
+      (type! st "X")
+      (save-buffer st))
+    (test-equal "a hard link sees the new text too" "Xold\n" (read-file other))
+    (test-eqv "as it is still the same file" (stat:ino (stat name)) (stat:ino (stat other)))
+    (delete-file other)
+    (delete-file name)))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
