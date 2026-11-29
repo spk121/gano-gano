@@ -317,30 +317,63 @@
                (cbuf-beginning-of-line! cbuf))
         (cbuf-end-of-buffer! cbuf))))
 
+;; Cutting or copying a line or a word selects it to find its text, but
+;; the user's own selection is kept: these save the mark first and put
+;; it back after (a cut then moves it with the text, as any deletion
+;; does).
+
+(define (saved-mark cbuf)
+  (and (cbuf-mark-set? cbuf) (cons (cbuf-mark-line cbuf) (cbuf-mark-x-data cbuf))))
+
+(define (restore-mark! cbuf saved)
+  (if saved
+      (begin (set-cbuf-mark-set?! cbuf #t)
+             (set-cbuf-mark-line! cbuf (car saved))
+             (set-cbuf-mark-x-data! cbuf (cdr saved)))
+      (cbuf-clear-mark! cbuf)))
+
+(define (cut-selected! cbuf saved)
+  "Cut the text that was just selected to find it, keeping the SAVED mark"
+  (let ([bounds (region-bounds cbuf)]
+        [text (cbuf-get-region-text cbuf)])
+    (restore-mark! cbuf saved)
+    (unless (string-null? text)
+      (set-cbuf-cut-buffer! cbuf (list text))
+      (apply cbuf-delete-region! cbuf (append bounds '(#:undo? #f))))))
+
+(define (copy-selected! cbuf saved)
+  "Copy the text that was just selected to find it, keeping the SAVED mark"
+  (cbuf-copy-region! cbuf)
+  (restore-mark! cbuf saved))
+
 (define* (cbuf-cut-line! cbuf #:key (undo? #t))
   "Cut the current line, including its line ending.  Undo puts the
    cursor back where it was."
-  (let ([line (cbuf-line-cur cbuf)])
+  (let ([line (cbuf-line-cur cbuf)]
+        [saved (saved-mark cbuf)])
     (save-line-range-undo! cbuf line (min (+ line 1) (- (cbuf-line-count cbuf) 1)) undo?)
     (cbuf-select-line-including-newline! cbuf)
-    (cbuf-cut-region! cbuf #:undo? #f)))
+    (cut-selected! cbuf saved)))
 
 (define (cbuf-copy-line! cbuf)
   "Copy the current line, including its line ending"
-  (cbuf-select-line-including-newline! cbuf)
-  (cbuf-copy-region! cbuf))
+  (let ([saved (saved-mark cbuf)])
+    (cbuf-select-line-including-newline! cbuf)
+    (copy-selected! cbuf saved)))
 
 (define* (cbuf-cut-word! cbuf #:key (undo? #t))
   "Cut the word at current position.  Undo puts the cursor back."
-  (let ([line (cbuf-line-cur cbuf)])
+  (let ([line (cbuf-line-cur cbuf)]
+        [saved (saved-mark cbuf)])
     (save-line-range-undo! cbuf line line undo?)
     (cbuf-select-word! cbuf)
-    (cbuf-cut-region! cbuf #:undo? #f)))
+    (cut-selected! cbuf saved)))
 
 (define (cbuf-copy-word! cbuf)
   "Copy the word at current position"
-  (cbuf-select-word! cbuf)
-  (cbuf-copy-region! cbuf))
+  (let ([saved (saved-mark cbuf)])
+    (cbuf-select-word! cbuf)
+    (copy-selected! cbuf saved)))
 
 ;;; =================================================================
 ;;; DELETION
