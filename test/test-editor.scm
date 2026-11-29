@@ -1231,6 +1231,28 @@
         (test-assert "and the prompt's own keys" (string-contains prompt-part "accept      enter"))))
     (delete-file (editor-filename st))))
 
+(test-group "redrawing the screen changes nothing"
+  (let ([st (open-editor "one\ntwo\nthree\n")])
+    (type! st '(ctrl . #\k) '(ctrl . #\l) '(ctrl . #\k))
+    (test-equal "^L does not end a run of ^K cuts" "one\ntwo\n" (editor-clipboard st))
+    (type! st '(alt . #\x) "redraw" 'enter '(ctrl . #\k))
+    (test-equal "nor does running it by name" "one\ntwo\nthree" (editor-clipboard st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "one\ntwo\nthree\n")])
+    (type! st '(alt . #\6) '(ctrl . #\l) '(alt . #\6))
+    (test-equal "nor a run of A-6 copies" "one\ntwo\n" (editor-clipboard st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "\n")])
+    (type! st "ab" '(ctrl . #\l) "cd")
+    (test-equal "typing goes on after it" "abcd\n" (buffer-text st))
+    (type! st '(alt . #\u))
+    (test-equal "as one undo step" "\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "one\ntwo\nthree\n")])
+    (type! st '(ctrl . #\k) '(ctrl . #\c) '(ctrl . #\k))
+    (test-equal "another command still ends the run" "two\n" (editor-clipboard st))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!

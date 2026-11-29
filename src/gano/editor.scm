@@ -806,6 +806,15 @@
       (set-prompt-input! p (common-prefix matches))
       (message! state "~a" (string-join matches " "))])))
 
+;; Commands that only redraw the screen.  They change nothing, so they
+;; neither end a run of typing (for undo) nor count as the last
+;; command (which would end a run of ^K cuts or A-6 copies): a garbled
+;; screen can be redrawn in the middle of either.
+(define screen-only-commands '("redraw"))
+
+(define (screen-only? name)
+  (and (member name screen-only-commands) #t))
+
 (define (cmd-extended state)
   "Ask for a command name and run that command"
   (ask-text! state "Command: " ""
@@ -816,7 +825,8 @@
                   [(string-null? name) (message! state "Cancelled")]
                   [(and command (command-in-mode? command MMAIN))
                    (execute-command! state command)
-                   (set-editor-last-command! state name)]
+                   (unless (screen-only? name)
+                     (set-editor-last-command! state name))]
                   [else (message! state "No command called \"~a\"" name)])))
              #:mode MEXTCMD))
 
@@ -989,11 +999,13 @@
    ;; character, so that every shortcut the help lists works.
    [(command-table-key-ref editor-commands (editor-mode state) key)
     => (lambda (command)
-         (set-editor-typing-run! state #f)
-         (execute-command! state command)
-         ;; Running a command by name counts as running that command
-         (unless (equal? (command-name command) "command")
-           (set-editor-last-command! state (command-name command))))]
+         (let ([name (command-name command)])
+           (unless (screen-only? name)
+             (set-editor-typing-run! state #f))
+           (execute-command! state command)
+           ;; Running a command by name counts as running that command
+           (unless (or (equal? name "command") (screen-only? name))
+             (set-editor-last-command! state name))))]
    [(and (eq? (editor-mode state) MMAIN)
          (or (insertable-char? key) (key-is? key "tab")))
     (cmd-insert-char state (or (key-char key) #\tab))
