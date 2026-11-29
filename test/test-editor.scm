@@ -592,6 +592,14 @@
     (test-equal "and nothing is inserted" "cat cow cat\n" (buffer-text st))
     (type! st '(alt . #\v) "!" 'enter)
     (test-equal "verbatim insert (after the replacement)" "cat cow! cat\n" (buffer-text st))
+    (type! st '(alt . #\v) "e\u0301" 'enter)
+    (test-equal "a letter typed with a combining accent is one character"
+                "cat cow!\u00e9 cat\n" (buffer-text st))
+    (type! st '(alt . #\v) "q\u0301" 'enter)
+    (test-equal "one with no precomposed form is refused, saying why"
+                "That has no single-character form; type one character"
+                (editor-status-message st))
+    (test-equal "inserting nothing" "cat cow!\u00e9 cat\n" (buffer-text st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor (string-join (map number->string (iota 30)) "\n" 'suffix)
                          #:width 20 #:height 8)])

@@ -936,6 +936,9 @@
                         (string-join (command-input-choices input) "/"))]
       [else (string-append prompt ": ")])))
 
+(define (combining-char? ch)
+  (memq (char-general-category ch) '(Mn Mc Me)))
+
 (define (parse-input input answer)
   "Convert the prompt ANSWER for INPUT; returns (VALUE) or an error
    message string."
@@ -943,9 +946,14 @@
     [(string) (list answer)]
     [(integer) (let ([n (string->number (string-trim-both answer))])
                  (if (exact-integer? n) (list n) (format #f "Not a whole number: ~a" answer)))]
-    [(char) (if (= (string-length answer) 1)
-                (list (string-ref answer 0))
-                "Type one character")]
+    ;; A letter typed with a combining accent is two code points, but
+    ;; is one character if Unicode has a precomposed form of it (NFC).
+    [(char) (let ([composed (string-normalize-nfc answer)])
+              (cond
+               [(= (string-length composed) 1) (list (string-ref composed 0))]
+               [(string-every combining-char? composed 1)
+                "That has no single-character form; type one character"]
+               [else "Type one character"]))]
     [(choice) (if (member answer (command-input-choices input))
                   (list answer)
                   (format #f "Not one of the choices: ~a" answer))]
