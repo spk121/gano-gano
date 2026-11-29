@@ -1664,5 +1664,33 @@
       (lambda () (cbuf-insert-char! cbuf #\x) (cbuf-insert-char! cbuf #\y)))
     (test-equal "two steps are left alone" 2 (length (cbuf-undo-list cbuf)))))
 
+(test-group "backspace takes combining marks off one at a time"
+  (let ([cbuf (make-cbuf #:initial-text "ae\u0301\u0302\u0303b")])
+    (cbuf-set-x! cbuf 2 'data)                       ; after the e and its three marks
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "the last mark goes" "ae\u0301\u0302b" (cbuf-text-cur cbuf))
+    (test-equal "the cursor stays after the character" 2 (cbuf-x-data cbuf))
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "then the next" "ae\u0301b" (cbuf-text-cur cbuf))
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "then the first" "aeb" (cbuf-text-cur cbuf))
+    (test-equal "the cursor still after the e" 2 (cbuf-x-data cbuf))
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "and then the letter itself" "ab" (cbuf-text-cur cbuf))
+    (test-equal "the cursor moving back over it" 1 (cbuf-x-data cbuf))
+    (cbuf-undo cbuf)
+    (test-equal "each is its own undo step" "aeb" (cbuf-text-cur cbuf))
+    (cbuf-undo cbuf) (cbuf-undo cbuf) (cbuf-undo cbuf)
+    (test-equal "back to three marks" "ae\u0301\u0302\u0303b" (cbuf-text-cur cbuf))
+    (test-equal "with the cursor where it was" 2 (cbuf-x-data cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "o\u0300\u0301\u0302\u0303")])
+    (cbuf-end-of-line! cbuf)
+    (for-each (lambda (n) (cbuf-backspace-mark! cbuf)) (iota 4))
+    (test-equal "four marks take four presses" "o" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "caf\u00e9")])
+    (cbuf-end-of-line! cbuf)
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "a precomposed (NFC) letter goes at once" "caf" (cbuf-text-cur cbuf))))
+
 (test-end "cbuf-basic")
 

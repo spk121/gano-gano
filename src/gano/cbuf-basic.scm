@@ -73,6 +73,7 @@
     ;; String operations
     cbuf-insert-string!
     cbuf-swap-mark-lines!
+    cbuf-backspace-mark!
     cbuf-call-dropping-empty-undo
     cbuf-delete-region!
 
@@ -979,6 +980,26 @@
           (let ([line (cbuf-line-cur cbuf)])
             (shift-mark-for-deletion! cbuf line (cbuf-x-data cbuf) line x-data))
           (set-cbuf-modified?! cbuf #t))))))
+
+(define* (cbuf-backspace-mark! cbuf #:key (undo? #t))
+  "If the character before the cursor carries combining marks, delete
+   the last of them; the cursor stays where it is, after the character.
+   Otherwise delete the character, as cbuf-backspace! does.  So a
+   decomposed (NFD) letter loses its accents one at a time, and then
+   itself."
+  (unless (cbuf-beginning-of-line? cbuf)
+    (let* ([x-data (cbuf-x-data cbuf)]
+           [bounds (cbuf-find-grapheme-cluster-bounds cbuf (- x-data 1))]
+           [start-index (car bounds)]
+           [end-index (cadr bounds)])
+      (if (> (- end-index start-index) 1)
+          (begin
+            (when undo? (cbuf-save-undo! cbuf 'backspace (- x-data 1)))
+            (cbuf-update-metrics-cur! cbuf (text-metrics-delete-range (cbuf-metrics-cur cbuf)
+                                                                      (- end-index 1) end-index))
+            (cbuf-set-x! cbuf x-data 'data)
+            (set-cbuf-modified?! cbuf #t))
+          (cbuf-backspace! cbuf #:undo? undo?)))))
 
 ;;; =================================================================
 ;;; LINE OPERATIONS

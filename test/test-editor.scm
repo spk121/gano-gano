@@ -1463,6 +1463,46 @@
     (test-assert "and is not modified" (not (editor-modified? st)))
     (delete-file (editor-filename st))))
 
+(test-group "backspace in NFD text redraws one cell per mark"
+  ;; After each press the screen shows one mark fewer, the cursor has not
+  ;; moved, and all that is sent is BS and the cell's new contents.
+  (define (press-and-watch st)
+    (let ([before (editor-screen st)])
+      (type! st 'backspace)
+      (let ([after (editor-screen st)])
+        (list (screen-update-string before after) after))))
+  (for-each
+   (lambda (marks)
+     (let* ([cluster (apply string #\e marks)]
+            [st (open-editor (string-append "x" cluster "\n"))])
+       (type! st 'end)
+       ;; already modified, so the status line does not change too
+       (set-cbuf-modified?! (editor-cbuf st) #t)
+       (let loop ([left marks])
+         (when (pair? left)
+           (let* ([result (press-and-watch st)]
+                  [sent (car result)] [screen (cadr result)]
+                  [remaining (drop-right left 1)]
+                  [cell (apply string #\e remaining)])
+             (test-equal (format #f "~a marks: one goes" (length left))
+                         (string-append "x" cell) (string-trim-right (screen-row-string screen 0)))
+             (test-equal (format #f "~a marks: the cursor stays after the e" (length left))
+                         2 (screen-cursor-col screen))
+             (test-equal (format #f "~a marks: only that cell is redrawn" (length left))
+                         (string-append "\b" cell) sent)
+             (loop remaining))))
+       (let ([result (press-and-watch st)])
+         (test-equal "then the e itself goes" "x" (string-trim-right (screen-row-string (cadr result) 0)))
+         (test-equal "and the cursor moves back over it" 1 (screen-cursor-col (cadr result))))
+       (delete-file (editor-filename st))))
+   (list (list #\x301 #\x302 #\x303)
+         (list #\x300 #\x301 #\x302 #\x303)))
+  (let ([st (open-editor "café\n")])
+    (type! st '(alt . #\x) "normalize" 'enter 'end 'backspace)
+    (test-equal "after normalize to NFD, backspace takes the accent off" "cafe\n" (buffer-text st))
+    (test-equal "leaving the cursor after the e" '(0 4) (cursor st))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!

@@ -478,11 +478,12 @@
       (cbuf-backward-char! cbuf)))
 
 (define (backspace-joining! cbuf)
-  "Delete the character before the cursor; at the start of a line, join
-   it to the previous line"
+  "Delete the character before the cursor, or the last combining mark on
+   it if it has any; at the start of a line, join it to the previous
+   line"
   (cond
    [(not (cbuf-beginning-of-line? cbuf))
-    (cbuf-backspace! cbuf)]
+    (cbuf-backspace-mark! cbuf)]
    [(> (cbuf-line-cur cbuf) 0)
     ;; record undo before moving, so undo puts the cursor back here
     (let ([line (cbuf-line-cur cbuf)])
