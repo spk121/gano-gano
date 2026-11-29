@@ -1656,6 +1656,12 @@
     (test-equal "^K e s inserts spaces to the next tab stop" "a       b\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "every command has a key"
+  (test-equal "no main-mode command is left to be run only by name" '()
+              (map command-name
+                   (filter (lambda (c) (null? (command-shortcuts c MMAIN)))
+                           (command-table-commands editor-commands MMAIN)))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
