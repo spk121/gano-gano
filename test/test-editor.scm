@@ -1519,6 +1519,21 @@
     (delete-file (editor-filename st))))
 
 
+(test-group "^K n toggles the line's normalization"
+  (let ([st (open-editor "café\n")])
+    (type! st '(ctrl . #\k) "n")
+    (test-equal "decomposing it" "café\n" (buffer-text st))
+    (test-equal "saying so" "Line decomposed (NFD)" (editor-status-message st))
+    (type! st '(ctrl . #\k) "N")
+    (test-equal "and again, composing it" "café\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let* ([st (open-editor "abc\n" #:width 80 #:height 200)])
+    (type! st '(ctrl . #\g))
+    (test-assert "the help lists it"
+                 (string-contains (string-join (cbuf-text (car ((@@ (gano editor) editor-help) st))) "\n")
+                                  "normalize   ^K n"))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

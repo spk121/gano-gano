@@ -261,9 +261,12 @@
                  (every (lambda (c) (command-in-mode? c MMAIN)) all))
     (test-equal "no help string ends with a full stop" '()
                 (filter (lambda (c) (string-suffix? "." (command-help c))) all))
-    (test-assert "every shortcut is a valid key"
+    (test-assert "every shortcut is a valid key, or ^K and a letter"
                  (every (lambda (mode)
-                          (every (lambda (p) (valid-key-string? (car p)))
+                          (every (lambda (p)
+                                   (or (valid-key-string? (car p))
+                                       (and (string-prefix? "^K " (car p))
+                                            (introduced-binding-name (substring (car p) 3)))))
                                  (command-table-shortcuts standard-commands mode)))
                         all-modes))))
 
@@ -695,5 +698,9 @@
               (test-error (format #f "~s is refused" bad) #t
                           (make-command "kx" "h" noop #:modes `((,MMAIN ,bad)))))
             '("^K nn" "^X n" "^K ^N" "^K 1" "^K n m" "^K enter")))
+
+(test-group "^K n normalizes the line"
+  (test-equal "the standard table binds it" "normalize"
+              (command-name (command-table-key-ref standard-commands MMAIN "n" #t))))
 
 (test-end "commands")
