@@ -886,14 +886,17 @@
 (buffer-command "line-down"   "Move the current line down" cbuf-move-line-down!
                 `(,MMAIN "A-S-down" "^K l n"))
 (buffer-command "swap-prev"   "Swap this line with the one above"
-                cbuf-swap-current-and-previous-line!)
+                cbuf-swap-current-and-previous-line!
+                `(,MMAIN "^K t p"))
 (buffer-command "swap-next"   "Swap this line with the one below"
-                cbuf-swap-current-and-following-line!)
+                cbuf-swap-current-and-following-line!
+                `(,MMAIN "^K t n"))
 (buffer-command "swap-char-b" "Swap this character with the one before"
                 cbuf-swap-current-and-previous-grapheme!
-                `(,MMAIN "^T"))
+                `(,MMAIN "^T" "^K t b"))
 (buffer-command "swap-char-f" "Swap this character with the one after"
-                cbuf-swap-current-and-following-grapheme!)
+                cbuf-swap-current-and-following-grapheme!
+                `(,MMAIN "^K t f"))
 ;; The buffer's home and limit (columns 0 to 79 unless changed) are
 ;; taken as the columns to center between, whether or not they are
 ;; presentation positions.

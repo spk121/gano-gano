@@ -1622,21 +1622,27 @@
     (test-equal "^K l u moves it up" "onetwo\none\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K t: transposing"
+  (let ([st (open-editor "one\ntwo\n")])
+    (type! st '(ctrl . #\k) "t" "n")
+    (test-equal "^K t n swaps the line with the next" "two\none\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!
    editor-commands
-   (make-command "k-test" "A test command on ^K t"
+   (make-command "k-test" "A test command on ^K o"
                  (lambda (ctx) (set-editor-status-message! (command-context-editor ctx) "ran"))
-                 #:modes `((,MMAIN "^K t"))))
+                 #:modes `((,MMAIN "^K o"))))
   (let ([st (open-editor "ab\n")])
     (type! st '(ctrl . #\k))
     (test-equal "^K shows that it waits for a key" "^K" (editor-status-message st))
-    (type! st "t")
-    (test-equal "^K t runs the command bound to it" "ran" (editor-status-message st))
+    (type! st "o")
+    (test-equal "^K o runs the command bound to it" "ran" (editor-status-message st))
     (test-equal "typing nothing" "ab\n" (buffer-text st))
     (set-editor-status-message! st "")
-    (type! st '(ctrl . #\k) "T")
+    (type! st '(ctrl . #\k) "O")
     (test-equal "the letter's case does not matter" "ran" (editor-status-message st))
     (type! st "x")
     (test-equal "the key after that is typed as usual" "xab\n" (buffer-text st))

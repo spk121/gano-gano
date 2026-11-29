@@ -760,4 +760,7 @@
 (test-group "^K l: lines"
   (check-group "^K l" '(("d" "dup-line") ("j" "join-lines") ("c" "center") ("s" "sort-lines") ("i" "newl-indent") ("u" "line-up") ("n" "line-down"))))
 
+(test-group "^K t: transposing"
+  (check-group "^K t" '(("b" "swap-char-b") ("f" "swap-char-f") ("p" "swap-prev") ("n" "swap-next"))))
+
 (test-end "commands")
