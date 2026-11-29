@@ -1544,6 +1544,16 @@
     (test-equal "^K s w the word" "one" (editor-clipboard st))
     (delete-file (editor-filename st))))
 
+(test-group "^K m works the mark"
+  (let ([st (open-editor "abcdef\n")])
+    (type! st 'right '(ctrl . #\k) "m" "m" 'right 'right 'right)
+    (test-assert "^K m m sets it" (cbuf-mark-set? (editor-cbuf st)))
+    (type! st '(ctrl . #\k) "m" "x")
+    (test-equal "^K m x swaps the cursor and the mark" '(0 1) (cursor st))
+    (type! st '(ctrl . #\k) "m" "c")
+    (test-assert "^K m c clears it" (not (cbuf-mark-set? (editor-cbuf st))))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

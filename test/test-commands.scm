@@ -733,4 +733,7 @@
                         ("s" "select-sent") ("p" "select-para") ("f" "sel-fwd-wrd")
                         ("b" "sel-bk-word"))))
 
+(test-group "^K m: the mark"
+  (check-group "^K m" '(("m" "set-mark") ("c" "clear-mark") ("x" "swap-mark"))))
+
 (test-end "commands")

@@ -781,9 +781,11 @@
 ;;; ---- Mark and selection -----------------------------------------
 
 (buffer-command "set-mark"    "Start selecting text at the cursor" cbuf-set-mark!
-                `(,MMAIN "^^" "A-a"))
-(buffer-command "clear-mark"  "Stop selecting text" cbuf-clear-mark!)
-(buffer-command "swap-mark"   "Swap the cursor and the mark" cbuf-exchange-point-and-mark!)
+                `(,MMAIN "^^" "A-a" "^K m m"))
+(buffer-command "clear-mark"  "Stop selecting text" cbuf-clear-mark!
+                `(,MMAIN "^K m c"))
+(buffer-command "swap-mark"   "Swap the cursor and the mark" cbuf-exchange-point-and-mark!
+                `(,MMAIN "^K m x"))
 (buffer-command "select-all"  "Select the whole buffer" cbuf-select-all!
                 `(,MMAIN "^K s a"))
 (buffer-command "select-line" "Select the current line" cbuf-select-line!
