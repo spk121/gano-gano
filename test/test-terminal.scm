@@ -222,4 +222,56 @@
   (test-equal "an LF that comes later is its own Enter" '("enter" "enter")
               (keys-from-shell "printf '\\r'; sleep 0.2; printf '\\n'")))
 
+(test-group "every key in xterm's terminfo"
+  ;; The key strings of `infocmp -1 xterm', so that input in the form of
+  ;; one of them is that key.  Function keys: F1-F4 are ESC O P..S, and
+  ;; with a modifier m ESC [ 1 ; m P..S; F5-F12 are ESC [ n ~ and
+  ;; ESC [ n ; m ~ (kf13-kf63 are F1-F12 with the modifiers below).
+  (define (csi . parts) (apply esc "[" parts))
+  (define fkeys-1-4 '(("P" "F1") ("Q" "F2") ("R" "F3") ("S" "F4")))
+  (define fkeys-5-12 '((15 "F5") (17 "F6") (18 "F7") (19 "F8") (20 "F9") (21 "F10")
+                       (23 "F11") (24 "F12")))
+  (define modifiers '((2 "S-") (5 "C-") (6 "C-S-") (3 "A-") (4 "A-S-")))
+  (for-each (lambda (k) (test-equal (cadr k) (cadr k) (key-from (esc "O" (car k))))) fkeys-1-4)
+  (for-each (lambda (k) (test-equal (cadr k) (cadr k) (key-from (csi (number->string (car k)) "~"))))
+            fkeys-5-12)
+  (for-each
+   (lambda (m)
+     (for-each (lambda (k)
+                 (test-equal (string-append (cadr m) (cadr k)) (string-append (cadr m) (cadr k))
+                             (key-from (csi "1;" (number->string (car m)) (car k)))))
+               fkeys-1-4)
+     (for-each (lambda (k)
+                 (test-equal (string-append (cadr m) (cadr k)) (string-append (cadr m) (cadr k))
+                             (key-from (csi (number->string (car k)) ";" (number->string (car m)) "~"))))
+               fkeys-5-12))
+   modifiers)
+  ;; The other keys, by terminfo name
+  (for-each
+   (lambda (k) (test-equal (car k) (caddr k) (key-from (cadr k))))
+   `(("kbs" ,(string #\delete) "backspace") ("kcbt" ,(csi "Z") "S-tab")
+     ("kcub1" ,(esc "OD") "left") ("kcud1" ,(esc "OB") "down")
+     ("kcuf1" ,(esc "OC") "right") ("kcuu1" ,(esc "OA") "up")
+     ("kdch1" ,(csi "3~") "delete") ("kend" ,(esc "OF") "end") ("kent" ,(esc "OM") "enter")
+     ("khome" ,(esc "OH") "home") ("kich1" ,(csi "2~") "insert")
+     ("knp" ,(csi "6~") "pagedown") ("kpp" ,(csi "5~") "pageup")
+     ("kDC" ,(csi "3;2~") "S-delete") ("kEND" ,(csi "1;2F") "S-end") ("kHOM" ,(csi "1;2H") "S-home")
+     ("kIC" ,(csi "2;2~") "S-insert") ("kLFT" ,(csi "1;2D") "S-left")
+     ("kNXT" ,(csi "6;2~") "S-pagedown") ("kPRV" ,(csi "5;2~") "S-pageup")
+     ("kRIT" ,(csi "1;2C") "S-right") ("kind" ,(csi "1;2B") "S-down") ("kri" ,(csi "1;2A") "S-up")
+     ;; the keypad
+     ("ka1" ,(esc "Ow") "kp7") ("ka3" ,(esc "Oy") "kp9") ("kb2" ,(esc "Ou") "kp5")
+     ("kc1" ,(esc "Oq") "kp1") ("kc3" ,(esc "Os") "kp3") ("kbeg" ,(esc "OE") "kp5")
+     ("keypad 0" ,(esc "Op") "kp0") ("keypad *" ,(esc "Oj") "kp*") ("keypad +" ,(esc "Ok") "kp+")
+     ("keypad -" ,(esc "Om") "kp-") ("keypad ." ,(esc "On") "kp.") ("keypad /" ,(esc "Oo") "kp/")
+     ("keypad centre with Ctrl" ,(csi "1;5E") "C-kp5"))))
+
+(test-group "what is not a key's form is no key"
+  (test-equal "a cursor position report is not F3" "unknown" (key-from (esc "[3;1R")))
+  (test-equal "nor another" "unknown" (key-from (esc "[24;80R")))
+  (test-equal "ESC [ 2 A (cursor up 2) is not Up" "unknown" (key-from (esc "[2A")))
+  (test-equal "ESC [ 2 Z is not Shift+Tab" "unknown" (key-from (esc "[2Z")))
+  (test-equal "three parameters before ~ are no key" "unknown" (key-from (esc "[3;5;1~")))
+  (test-equal "but ESC [ 1 ; 2 R is Shift+F3" "S-F3" (key-from (esc "[1;2R"))))
+
 (test-end "terminal")

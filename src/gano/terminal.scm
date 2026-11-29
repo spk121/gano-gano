@@ -468,12 +468,38 @@
     [else #f]))
 
 (define (letter-key ch)
-  "The key a final letter of a cursor or SS3 sequence stands for, or #f"
+  "The key a final letter of a cursor or SS3 sequence stands for, or #f.
+   E is the keypad's centre key (terminfo kbeg), taken as keypad 5."
   (case ch
     [(#\A) 'up] [(#\B) 'down] [(#\C) 'right] [(#\D) 'left]
-    [(#\H) 'home] [(#\F) 'end]
+    [(#\H) 'home] [(#\F) 'end] [(#\E) 'keypad-5]
     [(#\P) 'f1] [(#\Q) 'f2] [(#\R) 'f3] [(#\S) 'f4]
     [else #f]))
+
+(define (keypad-key ch)
+  "The keypad key ESC O CH stands for (xterm's application keypad: terminfo
+   ka1 ESC O w, ka3 ESC O y, kb2 ESC O u, kc1 ESC O q, kc3 ESC O s, and
+   the rest of the digits and operators), or #f"
+  (case ch
+    [(#\p) 'keypad-0] [(#\q) 'keypad-1] [(#\r) 'keypad-2] [(#\s) 'keypad-3]
+    [(#\t) 'keypad-4] [(#\u) 'keypad-5] [(#\v) 'keypad-6] [(#\w) 'keypad-7]
+    [(#\x) 'keypad-8] [(#\y) 'keypad-9]
+    [(#\j) 'keypad-multiply] [(#\k) 'keypad-plus] [(#\m) 'keypad-minus]
+    [(#\n) 'keypad-period] [(#\o) 'keypad-divide]
+    [else #f]))
+
+;; The input is taken to be a key whenever it has the form of one of
+;; xterm's key strings (terminfo): this program does not query the
+;; terminal, so no reply is expected that could look like a key.  So the
+;; parameters must be those of a key: none, or 1 and a modifier for a
+;; final letter (a cursor position report, ESC [ 3 ; 1 R, is no F3);
+;; a key number and at most a modifier for ~.
+(define (letter-key-params? params)
+  (or (equal? params '(#f))
+      (and (= (length params) 2) (eqv? (car params) 1) (exact-integer? (cadr params)))))
+
+(define (tilde-key-params? params)
+  (and (<= 1 (length params) 2) (every (lambda (p) (exact-integer? p)) params)))
 
 (define (parse-csi-sequence)
   "Parse what follows ESC [.  Reads parameter bytes up to and including
@@ -505,11 +531,11 @@
              [param (lambda (n) (and (> (length params) n) (list-ref params n)))])
         (cond
          [(not (char<=? #\@ final #\~)) (make-key #:symbol 'unknown)]  ; timed out
-         [(char=? final #\Z) (make-key #:symbol 'tab #:shift? #t)]
-         [(char=? final #\~)
-          (let ([symbol (tilde-key (param 0))])
-            (if symbol (modified-key symbol (param 1)) (make-key #:symbol 'unknown)))]
-         [(letter-key final) => (lambda (symbol) (modified-key symbol (param 1)))]
+         [(and (char=? final #\Z) (equal? params '(#f))) (make-key #:symbol 'tab #:shift? #t)]
+         [(and (char=? final #\~) (tilde-key-params? params) (tilde-key (param 0)))
+          => (lambda (symbol) (modified-key symbol (param 1)))]
+         [(and (letter-key final) (letter-key-params? params))
+          (modified-key (letter-key final) (param 1))]
          [else (make-key #:symbol 'unknown)]))])))
 
 (define (parse-ss3-sequence)
@@ -519,6 +545,7 @@
      [(not ch) (make-key #:char #\O #:alt? #t)]      ; it was Alt+O
      [(char=? ch #\M) (make-key #:symbol 'enter)]    ; keypad Enter
      [(letter-key ch) => (lambda (symbol) (make-key #:symbol symbol))]
+     [(keypad-key ch) => (lambda (symbol) (make-key #:symbol symbol))]
      [else (make-key #:symbol 'unknown)])))
 
 (define (parse-control-character ch)
