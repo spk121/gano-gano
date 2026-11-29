@@ -683,11 +683,14 @@
   (message! state "Unknown key: ~a" (key->string key)))
 
 (define (insertable-char? key)
-  "Does KEY type a character into the text?"
+  "Does KEY type a character into the text?  Control characters do not:
+   C0 and DEL arrive as control keys, and C1 (U+0080 to U+009F) are
+   ignored, as they mean nothing in text and the terminal could act on
+   them."
   (or (key-printable? key)
       ;; characters char-graphic? doesn't cover (combining marks etc.)
       (let ([ch (key-char key)])
-        (and ch (not (key-modifier? key)) (> (char->integer ch) 127)))))
+        (and ch (not (key-modifier? key)) (> (char->integer ch) #x9f)))))
 
 ;; The editor's own commands.  They take their state from the command
 ;; context and ask any questions themselves.

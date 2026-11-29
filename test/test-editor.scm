@@ -1156,6 +1156,17 @@
     (test-equal "leaving the text" "a-b\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "C1 control characters are not typed"
+  (let ([st (open-editor "ab\n")])
+    (type! st 'right (string #\x80 #\x85 #\x9b #\x9f))
+    (test-equal "into the text" "ab\n" (buffer-text st))
+    (test-assert "leaving it unmodified" (not (editor-modified? st)))
+    (type! st (string #\xa0 #\xe9))
+    (test-equal "the characters after them are" "a\xa0\xe9b\n" (buffer-text st))
+    (type! st '(ctrl . #\w) (string #\x9b #\xe9))
+    (test-equal "nor into a prompt" (string #\xe9) (editor-prompt-input st))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
