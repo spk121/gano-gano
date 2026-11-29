@@ -22,6 +22,19 @@
   (let ([keys (keys-from input)])
     (if (= (length keys) 1) (car keys) keys)))
 
+(define (keys-from-shell script)
+  "Decode what the shell SCRIPT writes (with pauses, as a slow connection
+   splits keys); return the keys as key->string strings."
+  (let ([port ((@ (ice-9 popen) open-input-pipe) script)])
+    (set-port-encoding! port "UTF-8")
+    (with-input-from-port port
+      (lambda ()
+        (let loop ([acc '()])
+          (let ([key (terminal-read-key)])
+            (if (eq? (key-symbol key) 'eof)
+                (begin ((@ (ice-9 popen) close-pipe) port) (reverse acc))
+                (loop (cons (key->string key) acc)))))))))
+
 (test-begin "terminal")
 
 ;;; ---------------------------------------------------------------
@@ -165,5 +178,16 @@
     (test-assert "size is two positive integers"
                  (and (pair? size) (exact-integer? (car size)) (exact-integer? (cdr size))
                       (> (car size) 0) (> (cdr size) 0)))))
+
+(test-group "a sequence split by a pause"
+  ;; Once ESC [ and another character have come, the rest is waited for
+  (test-equal "Ctrl+Up paused after ESC [ 1 ;" '("C-up")
+              (keys-from-shell "printf '\\033[1;'; sleep 0.3; printf '5A'"))
+  (test-equal "Delete paused after ESC [ 3" '("delete")
+              (keys-from-shell "printf '\\033[3'; sleep 0.3; printf '~'"))
+  (test-equal "F5 on the Linux console, paused after ESC [ [" '("F5")
+              (keys-from-shell "printf '\\033[['; sleep 0.3; printf 'E'"))
+  (test-equal "and the key after it is read as usual" '("C-up" "x")
+              (keys-from-shell "printf '\\033[1;'; sleep 0.3; printf '5Ax'")))
 
 (test-end "terminal")

@@ -388,8 +388,15 @@
 ;;; else is read up to its final byte and reported as the symbol 'unknown,
 ;;; so the following key is not garbled.
 
-;; Milliseconds to wait for the rest of an escape sequence
+;; Milliseconds to wait for the character after an ESC (or ESC [, ESC O)
+;; before taking it as the Escape key (or Alt+[, Alt+O)
 (define escape-timeout-ms 50)
+
+;; Milliseconds to wait for the rest of a sequence once it has plainly
+;; begun (ESC [ and another character): it is no longer ambiguous, and
+;; a slow connection can split it, so wait long rather than type the
+;; rest of it into the text.
+(define sequence-timeout-ms 1000)
 
 (define (terminal-read-key)
   "Read one key from the current input port and return a key object.
@@ -455,7 +462,7 @@
      [(not first) (make-key #:char #\[ #:alt? #t)]
      ;; Linux console F1-F5: ESC [ [ A..E
      [(char=? first #\[)
-      (let ([ch (read-char-within escape-timeout-ms)])
+      (let ([ch (read-char-within sequence-timeout-ms)])
         (case ch
           [(#\A) (make-key #:symbol 'f1)] [(#\B) (make-key #:symbol 'f2)]
           [(#\C) (make-key #:symbol 'f3)] [(#\D) (make-key #:symbol 'f4)]
@@ -465,7 +472,7 @@
       (let* ([body (let loop ([chars (list first)] [ch first])
                      (if (and ch (char<=? #\@ ch #\~))
                          (list->string (reverse chars))
-                         (let ([next (read-char-within escape-timeout-ms)])
+                         (let ([next (read-char-within sequence-timeout-ms)])
                            (if next
                                (loop (cons next chars) next)
                                (list->string (reverse chars))))))]
