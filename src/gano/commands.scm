@@ -695,7 +695,11 @@
                 (lambda (cbuf yes?) (when yes? (cbuf-clear! cbuf)) yes?))
 (asking-command "set-text"    "Replace all text with a line of text"
                 (list (ask 'string "New buffer text"))
-                cbuf-load-from-string!)
+                (lambda (cbuf text)
+                  ;; Loading a string marks the buffer unmodified, as for
+                  ;; reading a file; here it is an edit
+                  (cbuf-load-from-string! cbuf text)
+                  (set-cbuf-modified?! cbuf #t)))
 
 ;;; ---- Mark and selection -----------------------------------------
 

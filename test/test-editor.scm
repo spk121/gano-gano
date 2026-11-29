@@ -1293,6 +1293,18 @@
     (test-equal "another command still ends the run" "two\n" (editor-clipboard st))
     (delete-file (editor-filename st))))
 
+(test-group "replacing all the text by name is an edit"
+  (let ([st (open-editor "old\n")])
+    (type! st '(alt . #\x) "set-text" 'enter "new" 'enter)
+    (test-equal "the text is replaced" "new" (buffer-text st))
+    (test-assert "and the buffer is modified" (editor-modified? st))
+    (type! st '(ctrl . #\x))
+    (test-eq "so exiting asks to save it" MYESNO (editor-mode st))
+    (type! st '(ctrl . #\c) '(alt . #\u))
+    (test-equal "undo puts the old text back" "old\n" (buffer-text st))
+    (test-assert "unmodified again" (not (editor-modified? st)))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
