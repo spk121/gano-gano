@@ -35,6 +35,8 @@
     cbuf-goto-line!
     cbuf-goto-home!
     cbuf-goto-limit!
+    cbuf-set-home-column!
+    cbuf-set-limit-column!
     cbuf-page-up!
     cbuf-page-down!
     cbuf-forward-word!
@@ -221,6 +223,29 @@
 (define (cbuf-goto-limit! cbuf)
   "Move cursor to limit position of current line"
   (cbuf-set-positions! cbuf (cbuf-limit-pos cbuf) (cbuf-limit-type cbuf)))
+
+;; Setting the home or the limit by column makes both columns
+;; (presentation positions): the two share one type.  Their defaults,
+;; 0 and 79, mean the same either way for text without tabs or wide
+;; characters.
+
+(define (cbuf-set-home-column! cbuf column)
+  "Make COLUMN (0-based, at most the limit) the home position, as a
+   screen column"
+  (unless (and (exact-integer? column) (<= 0 column (cbuf-limit-pos cbuf)))
+    (error (format #f "The home column must be from 1 to the limit column, ~a"
+                   (+ 1 (cbuf-limit-pos cbuf)))))
+  (set-cbuf-limit-type! cbuf 'presentation)
+  (set-cbuf-home-pos! cbuf column))
+
+(define (cbuf-set-limit-column! cbuf column)
+  "Make COLUMN (0-based, at least the home) the limit position, as a
+   screen column"
+  (unless (and (exact-integer? column) (>= column (cbuf-home-pos cbuf)))
+    (error (format #f "The limit column must be at least the home column, ~a"
+                   (+ 1 (cbuf-home-pos cbuf)))))
+  (set-cbuf-limit-type! cbuf 'presentation)
+  (set-cbuf-limit-pos! cbuf column))
 
 (define (cbuf-page-up! cbuf)
   "Move cursor up one page (form size) of lines"
@@ -562,10 +587,20 @@
 
 (define (comment-prefix) (string-append *comment-string* " "))
 
+(define (insert-at-line-start! cbuf str undo?)
+  "Insert STR at the start of the current line, keeping the cursor on
+   the character it was on.  The undo step is recorded first, so undo
+   puts the cursor back where it was."
+  (let ([line (cbuf-line-cur cbuf)]
+        [x (cbuf-x-data cbuf)])
+    (save-line-range-undo! cbuf line line undo?)
+    (cbuf-beginning-of-line! cbuf)
+    (cbuf-insert-string! cbuf str #:undo? #f)
+    (cbuf-set-x! cbuf (+ x (cbuf-x-data cbuf)) 'data)))
+
 (define* (cbuf-comment-line! cbuf #:key (undo? #t))
   "Insert the comment string and a space at the start of the line"
-  (cbuf-beginning-of-line! cbuf)
-  (cbuf-insert-string! cbuf (comment-prefix) #:undo? undo?))
+  (insert-at-line-start! cbuf (comment-prefix) undo?))
 
 (define (region-lines cbuf)
   (cons (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))
@@ -663,8 +698,7 @@
 
 (define* (cbuf-indent-line! cbuf #:key (undo? #t))
   "Insert one tab size of spaces at the start of the line"
-  (cbuf-beginning-of-line! cbuf)
-  (cbuf-insert-string! cbuf (make-string (cbuf-tab-size cbuf) #\space) #:undo? undo?))
+  (insert-at-line-start! cbuf (make-string (cbuf-tab-size cbuf) #\space) undo?))
 
 (define* (cbuf-indent-region! cbuf #:key (undo? #t))
   "Indent each line of the selection"

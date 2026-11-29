@@ -25,6 +25,13 @@
   (cbuf-set-mark! cbuf)
   (cbuf-set-y! cbuf line2) (cbuf-set-x! cbuf x2 'data))
 (define (noop ctx) 'ran)
+(define (check-group prefix bindings)
+  "Check that each (LETTER NAME) of BINDINGS is PREFIX LETTER in main mode"
+  (for-each (lambda (b)
+              (test-equal (string-append prefix " " (car b)) (cadr b)
+                          (let ([c (command-table-key-ref standard-commands MMAIN (car b) prefix)])
+                            (and c (command-name c)))))
+            bindings))
 
 (test-begin "commands")
 
@@ -261,9 +268,12 @@
                  (every (lambda (c) (command-in-mode? c MMAIN)) all))
     (test-equal "no help string ends with a full stop" '()
                 (filter (lambda (c) (string-suffix? "." (command-help c))) all))
-    (test-assert "every shortcut is a valid key"
+    (test-assert "every shortcut is a valid key, or ^K and a letter"
                  (every (lambda (mode)
-                          (every (lambda (p) (valid-key-string? (car p)))
+                          (every (lambda (p)
+                                   (or (valid-key-string? (car p))
+                                       (and (string-prefix? "^K " (car p))
+                                            (false-if-exception (key-binding-name (car p))))))
                                  (command-table-shortcuts standard-commands mode)))
                         all-modes))))
 
@@ -271,7 +281,7 @@
   (for-each (lambda (k+name)
               (let ([c (command-table-key-ref standard-commands MMAIN (car k+name))])
                 (test-equal (car k+name) (cadr k+name) (and c (command-name c)))))
-            '(("^K" "cut-line") ("^U" "paste") ("A-u" "undo") ("A-U" "undo") ("A-e" "redo")
+            '(("F9" "cut-line") ("^U" "paste") ("A-u" "undo") ("A-U" "undo") ("A-e" "redo")
               ("^W" "search") ("^\\" "replace") ("^_" "goto-line") ("A-g" "goto-line")
               ("^A" "line-start") ("^E" "line-end") ("^Y" "page-up") ("^V" "page-down")
               ("up" "prev-line") ("down" "next-line") ("left" "back") ("right" "forward")
@@ -281,8 +291,8 @@
               ("A-down" "scroll-up") ("A-up" "scroll-down") ("^L" "redraw")))
   (test-assert "Tab runs no command: it types a tab"
                (not (command-table-key-ref standard-commands MMAIN "tab")))
-  (test-assert "the tab command is run by name"
-               (command-extended-only? (command-table-ref standard-commands "tab") MMAIN))
+  (test-equal "the tab command is on ^K e s instead" '("^K e s")
+              (command-shortcuts (command-table-ref standard-commands "tab") MMAIN))
   (for-each (lambda (mode)
               (test-equal (format #f "^L redraws in ~a mode" mode) "redraw"
                           (command-name (command-table-key-ref standard-commands mode "^L"))))
@@ -293,8 +303,8 @@
               (command-name (command-table-key-ref standard-commands MGOTOLINE "^V")))
   (test-eq "plain letters are not shortcuts" #f
            (command-table-key-ref standard-commands MMAIN "a"))
-  (test-assert "some commands are run only by name"
-               (command-extended-only? (std "sort-lines") MMAIN)))
+  (test-assert "a command with no shortcut is run only by name"
+               (command-extended-only? (make-command "by-name" "h" noop) MMAIN)))
 
 (test-group "standard table: inputs"
   (let ([kinds (lambda (name) (map command-input-kind (command-inputs (std name))))])
@@ -323,7 +333,7 @@
     (test-equal "commands that ask"
                 '("clear" "final-nl" "goto-col" "goto-line" "insert-char" "insert-text"
                   "replace" "replace-all" "replace-sel" "search" "search-back" "search-ci"
-                  "search-word" "set-comment" "set-index" "set-line" "set-text"
+                  "search-word" "set-comment" "set-home" "set-index" "set-limit" "set-line" "set-text"
                   "view-back" "view-fwd" "view-page")
                 (sort (map command-name (filter command-needs-input?
                                                 (command-table-commands standard-commands)))
@@ -631,5 +641,138 @@
        (test-assert (command-name c)
                     (begin (run-command c (make-command-context b f)) #t))))
    (remove command-needs-input? (command-table-commands standard-commands))))
+
+(test-group "a command that changes nothing leaves no undo step"
+  (define (fresh text)
+    (let ([b (buf text)]) (cbuf-clear-undo-history! b) (set-cbuf-modified?! b #f) b))
+  (for-each
+   (lambda (case)
+     (let ([name (car case)] [b (fresh (cadr case))])
+       (apply select! b (caddr case))
+       (run name b)
+       (test-assert (format #f "~a: no undo step" name) (not (cbuf-can-undo? b)))
+       (test-assert (format #f "~a: not modified" name) (not (cbuf-modified? b)))))
+   '(("uncomment" "alpha\nbeta" (0 0 1 0))
+     ("sort-lines" "a\nb\nc" (0 0 2 0))
+     ("outdent-reg" "a\nb" (0 0 1 0))
+     ("trim-region" "a b" (0 0 0 1))
+     ("capitalize" "Abc" (0 0 0 3))
+     ("align" "a\nb" (0 0 1 0))
+     ("del-region" "x" (0 1 0 1))))
+  (let ([b (fresh "")])
+    (run "cut-line" b)
+    (test-assert "cut-line in an empty buffer" (not (cbuf-can-undo? b))))
+  (let ([b (fresh "")])
+    (run "clear" b #t)
+    (test-assert "clearing an empty buffer" (not (cbuf-can-undo? b)))
+    (test-assert "leaves it unmodified" (not (cbuf-modified? b))))
+  (let ([b (fresh "abc")])
+    (run "delete" b)
+    (run "undo" b)
+    (run "uncomment" b)
+    (test-assert "nor does it wipe out redo" (cbuf-can-redo? b))
+    (run "redo" b)
+    (test-equal "which still works" "bc" (text-of b)))
+  (let ([b (fresh "a\nb")])
+    (select! b 0 0 1 0)
+    (run "indent-reg" b)
+    (test-assert "a command that does change the text keeps its step" (cbuf-can-undo? b))))
+
+(test-group "a final newline policy that changes what is saved"
+  (let ([b (text->cbuf "abc")])
+    (set-cbuf-modified?! b #f)
+    (run "final-nl" b "always-add")
+    (test-equal "adds the newline to what is saved" "abc\n" (cbuf->text b))
+    (test-assert "so the buffer has unsaved changes" (cbuf-modified? b)))
+  (let ([b (text->cbuf "abc\n")])
+    (set-cbuf-modified?! b #f)
+    (run "final-nl" b "always-add")
+    (test-assert "one that changes nothing leaves it unmodified" (not (cbuf-modified? b)))))
+
+(test-group "^K and a letter"
+  (let ([c (make-command "kn" "h" noop #:modes `((,MMAIN "^K n" "^K Q")))])
+    (test-equal "stored by name, the letter in lower case" '("^K n" "^K q")
+                (command-shortcuts c MMAIN))
+    (let ([t (make-command-table)])
+      (command-table-add! t c)
+      (test-eq "found from the key typed after ^K" c
+               (command-table-key-ref t MMAIN (make-key #:char #\n) #t))
+      (test-eq "in either case" c (command-table-key-ref t MMAIN (make-key #:char #\N) #t))
+      (test-eq "but not from the key alone" #f (command-table-key-ref t MMAIN "n"))
+      (test-eq "a key that is not a letter finds nothing" #f
+               (command-table-key-ref t MMAIN (make-key #:char #\n #:ctrl? #t) #t))))
+  (for-each (lambda (bad)
+              (test-error (format #f "~s is refused" bad) #t
+                          (make-command "kx" "h" noop #:modes `((,MMAIN ,bad)))))
+            '("^K nn" "^X n" "^K ^N" "^K 1" "^K n m o" "^K enter" "^K s 1" "^K s ^A")))
+
+(test-group "^K and a group letter and a letter"
+  (let ([c (make-command "ksa" "h" noop #:modes `((,MMAIN "^K s a" "^K S B")))]
+        [t (make-command-table)])
+    (test-equal "stored by name, in lower case" '("^K s a" "^K s b") (command-shortcuts c MMAIN))
+    (command-table-add! t c)
+    (test-assert "the first letter is a group" (command-table-group? t MMAIN "^K s"))
+    (test-assert "but not one with nothing in it" (not (command-table-group? t MMAIN "^K t")))
+    (test-eq "the command is found from the second letter after the group" c
+             (command-table-key-ref t MMAIN (make-key #:char #\A) "^K s"))
+    (test-eq "not from the group letter alone" #f
+             (command-table-key-ref t MMAIN (make-key #:char #\s) #t))
+    (test-error "a group letter cannot also be a shortcut" #t
+                (command-table-add! t (make-command "ks" "h" noop #:modes `((,MMAIN "^K s"))))))
+  (let ([t (make-command-table)])
+    (command-table-add! t (make-command "ks" "h" noop #:modes `((,MMAIN "^K s"))))
+    (test-error "nor, the other way round, a shortcut's letter a group" #t
+                (command-table-add! t (make-command "ksa" "h" noop #:modes `((,MMAIN "^K s a")))))))
+
+(test-group "^K n normalizes the line"
+  (test-equal "the standard table binds it" "normalize"
+              (command-name (command-table-key-ref standard-commands MMAIN "n" #t))))
+
+(test-group "^K s: selecting"
+  (check-group "^K s" '(("a" "select-all") ("l" "select-line") ("w" "select-word")
+                        ("s" "select-sent") ("p" "select-para") ("f" "sel-fwd-wrd")
+                        ("b" "sel-bk-word"))))
+
+(test-group "^K m: the mark"
+  (check-group "^K m" '(("m" "set-mark") ("c" "clear-mark") ("x" "swap-mark"))))
+
+(test-group "^K d: deleting"
+  (check-group "^K d" '(("l" "del-line") ("w" "del-word") ("b" "del-word-bk") ("e" "del-to-end")
+                        ("a" "del-to-bol") ("r" "del-region") ("c" "clear"))))
+
+(test-group "^K g: going to places"
+  (check-group "^K g" '(("l" "goto-line") ("c" "goto-col") ("k" "set-line") ("i" "set-index")
+                        ("h" "home") ("m" "limit") ("a" "word-start") ("e" "word-end")
+                        ("n" "next-sent") ("p" "prev-sent") ("t" "first-line") ("b" "last-line"))))
+
+(test-group "^K v: viewing"
+  (check-group "^K v" '(("c" "view-cursor") ("p" "view-page") ("f" "view-fwd") ("b" "view-back"))))
+
+(test-group "^K c: case"
+  (check-group "^K c" '(("u" "upcase") ("l" "downcase") ("c" "capitalize") ("t" "titlecase"))))
+
+(test-group "^K i: indenting and commenting the region"
+  (check-group "^K i" '(("i" "indent-reg") ("o" "outdent-reg") ("a" "align") ("c" "comment-reg") ("u" "uncomment") ("s" "set-comment"))))
+
+(test-group "^K w: whitespace"
+  (check-group "^K w" '(("t" "tabify") ("u" "untabify") ("r" "tabify-reg") ("e" "untabify-rg") ("x" "trim-trail") ("s" "trim-region"))))
+
+(test-group "^K l: lines"
+  (check-group "^K l" '(("d" "dup-line") ("j" "join-lines") ("c" "center") ("s" "sort-lines") ("i" "newl-indent") ("u" "line-up") ("n" "line-down"))))
+
+(test-group "^K t: transposing"
+  (check-group "^K t" '(("b" "swap-char-b") ("f" "swap-char-f") ("p" "swap-prev") ("n" "swap-next"))))
+
+(test-group "^K x: cutting and copying"
+  (check-group "^K x" '(("r" "cut") ("w" "cut-word") ("l" "copy-line") ("c" "copy-word") ("p" "paste-prev"))))
+
+(test-group "^K r: searching and replacing"
+  (check-group "^K r" '(("c" "search-ci") ("w" "search-word") ("s" "replace-sel") ("a" "replace-all"))))
+
+(test-group "^K f: the final newline"
+  (check-group "^K f" '(("p" "final-nl") ("a" "apply-fnl"))))
+
+(test-group "^K e: entering text"
+  (check-group "^K e" '(("t" "insert-text") ("a" "set-text") ("s" "tab"))))
 
 (test-end "commands")

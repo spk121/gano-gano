@@ -295,21 +295,21 @@
 
 (test-group "cut and paste"
   (let ([st (open-editor "one\ntwo\nthree\nfour\n")])
-    (type! st 'down '(ctrl . #\k) '(ctrl . #\k))
+    (type! st 'down 'f9 'f9)
     (test-equal "two cuts" "one\nfour\n" (buffer-text st))
     (test-equal "clipboard collects consecutive cuts" "two\nthree\n" (editor-clipboard st))
     (type! st '(ctrl . #\u))
     (test-equal "paste puts both back" "one\ntwo\nthree\nfour\n" (buffer-text st))
     (test-equal "cursor after the pasted text" '(3 0) (cursor st))
-    (type! st 'up 'up '(ctrl . #\k) 'down '(ctrl . #\k))
+    (type! st 'up 'up 'f9 'down 'f9)
     (test-equal "a cut after moving starts a new clipboard" "four" (editor-clipboard st))
     (delete-file (editor-filename st)))
 
   (let ([st (open-editor "a\nlast")])
-    (type! st 'down '(ctrl . #\k))
+    (type! st 'down 'f9)
     (test-equal "cutting the last line empties it" "a\n" (buffer-text st))
     (test-equal "clipboard has the text" "last" (editor-clipboard st))
-    (type! st '(ctrl . #\k))
+    (type! st 'f9)
     (test-equal "cutting an empty last line does nothing" "a\n" (buffer-text st))
     (delete-file (editor-filename st)))
 
@@ -338,7 +338,7 @@
     (delete-file (editor-filename st)))
 
   (let ([st (open-editor "one\ntwo\nthree\n")])
-    (type! st 'down '(ctrl . #\k) 'enter 'backspace 'delete)
+    (type! st 'down 'f9 'enter 'backspace 'delete)
     (test-equal "after edits" "one\nhree\n" (buffer-text st))
     (type! st '(alt . #\u) '(alt . #\u) '(alt . #\u) '(alt . #\u))
     (test-equal "each edit undone in turn" "one\ntwo\nthree\n" (buffer-text st))
@@ -391,13 +391,13 @@
     (delete-file (editor-filename st)))
 
   (let ([st (open-editor "a\nlast")])
-    (type! st 'down 'right '(ctrl . #\k) '(alt . #\u))
+    (type! st 'down 'right 'f9 '(alt . #\u))
     (test-equal "undo cutting the last line" "a\nlast" (buffer-text st))
     (test-equal "cursor back where ^K was pressed" '(1 1) (cursor st))
     (delete-file (editor-filename st)))
 
   (let ([st (open-editor "abc\n")])
-    (type! st 'right '(ctrl . #\k) '(ctrl . #\u) '(alt . #\u) '(alt . #\u))
+    (type! st 'right 'f9 '(ctrl . #\u) '(alt . #\u) '(alt . #\u))
     (test-equal "cut and paste undone in two steps" "abc\n" (buffer-text st))
     (test-equal "cursor restored" '(0 1) (cursor st))
     (delete-file (editor-filename st))))
@@ -968,12 +968,12 @@
 (test-group "cut and copy with a selection (as nano)"
   (let ([st (open-editor "one two three\nfour\n")])
     (type! st 'right 'right 'right 'right '(ctrl . #\^) 'right 'right 'right 'right)
-    (type! st '(ctrl . #\k))
+    (type! st 'f9)
     (test-equal "^K cuts the selection" "one three\nfour\n" (buffer-text st))
     (test-equal "into the clipboard" "two " (editor-clipboard st))
     (test-assert "and the selection is gone" (not (cbuf-mark-set? (editor-cbuf st))))
     (test-equal "the cursor is where the selection was" '(0 4) (cursor st))
-    (type! st '(ctrl . #\k))
+    (type! st 'f9)
     (test-equal "the next ^K cuts the line" "four\n" (buffer-text st))
     (test-equal "adding to the clipboard" "two one three\n" (editor-clipboard st))
     (type! st '(ctrl . #\u))
@@ -986,16 +986,16 @@
     (test-equal "and the selection cut, one step each" "one two three\nfour\n" (buffer-text st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "abc\ndef\n")])
-    (type! st 'down '(ctrl . #\^) '(ctrl . #\k))
+    (type! st 'down '(ctrl . #\^) 'f9)
     (test-equal "^K with an empty selection cuts nothing" "abc\ndef\n" (buffer-text st))
     (test-assert "and clears the mark" (not (cbuf-mark-set? (editor-cbuf st))))
-    (type! st '(ctrl . #\k))
+    (type! st 'f9)
     (test-equal "after which ^K cuts the line again (the last line is emptied)" "abc\n\n"
                 (buffer-text st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "abc\ndef\n")])
     (type! st '(ctrl . #\^) 'down)
-    (type! st '(ctrl . #\k))
+    (type! st 'f9)
     (test-equal "a selection across lines" "def\n" (buffer-text st))
     (test-equal "is cut with its line break" "abc\n" (editor-clipboard st))
     (delete-file (editor-filename st)))
@@ -1142,7 +1142,7 @@
     (test-assert "deleting a character" (< (draw! 'backspace) 30))
     (test-assert "a new line moves the rows below down" (< (draw! 'enter) 120))
     (test-assert "joining lines moves them back up" (< (draw! 'backspace) 120))
-    (test-assert "cutting a line" (< (draw! '(ctrl . #\k)) 150))
+    (test-assert "cutting a line" (< (draw! 'f9) 150))
     (test-assert "paging down scrolls the rows still in view"
                  (< (draw! 'pagedown) (* 0.7 redraw)))
     (test-assert "the end of a long line: the text slides sideways"
@@ -1165,7 +1165,7 @@
          (set! count (+ count 1)))
        (append-map (lambda (i)
                      (list '(down) '(down) '(right) '("a") '(enter) '("b" "c") '(up) '(end)
-                           '(backspace) '(home) '((ctrl . #\k)) '(pagedown) '(down) '((ctrl . #\u))
+                           '(backspace) '(home) '(f9) '(pagedown) '(down) '((ctrl . #\u))
                            '(pageup) '(pagedown) '((alt . #\u)) '(left) '("  ") '(down)))
                    (iota 12)))
       (test-assert "over a long session, a small part of redrawing every time"
@@ -1206,11 +1206,11 @@
     (test-equal "A-x copy-word" "one" (editor-clipboard st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "one\ntwo\n")])
-    (type! st '(ctrl . #\k) '(alt . #\x) "paste" 'enter)
+    (type! st 'f9 '(alt . #\x) "paste" 'enter)
     (test-equal "the clipboard is what standard commands paste" "one\ntwo\n" (buffer-text st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "one\ntwo\nthree\n")])
-    (type! st '(ctrl . #\k) '(ctrl . #\k))
+    (type! st 'f9 'f9)
     (test-equal "consecutive ^K cuts still collect" "one\ntwo\n" (editor-clipboard st))
     (type! st '(alt . #\x) "location" 'enter)
     (test-equal "a command that does not cut leaves the clipboard" "one\ntwo\n"
@@ -1251,7 +1251,7 @@
   (let ([st (open-editor "abcdef\n")])
     (type! st 'right 'right 'right '(alt . #\a) 'end 'home "XX")
     (test-equal "typing on the mark's line" "XXabcdef\n" (buffer-text st))
-    (type! st '(ctrl . #\k))
+    (type! st 'f9)
     (test-equal "^K then cuts the text that was selected, cursor to mark" "abc" (editor-clipboard st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "ab\ncdef\n")])
@@ -1273,9 +1273,9 @@
 
 (test-group "redrawing the screen changes nothing"
   (let ([st (open-editor "one\ntwo\nthree\n")])
-    (type! st '(ctrl . #\k) '(ctrl . #\l) '(ctrl . #\k))
+    (type! st 'f9 '(ctrl . #\l) 'f9)
     (test-equal "^L does not end a run of ^K cuts" "one\ntwo\n" (editor-clipboard st))
-    (type! st '(alt . #\x) "redraw" 'enter '(ctrl . #\k))
+    (type! st '(alt . #\x) "redraw" 'enter 'f9)
     (test-equal "nor does running it by name" "one\ntwo\nthree" (editor-clipboard st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "one\ntwo\nthree\n")])
@@ -1289,7 +1289,7 @@
     (test-equal "as one undo step" "\n" (buffer-text st))
     (delete-file (editor-filename st)))
   (let ([st (open-editor "one\ntwo\nthree\n")])
-    (type! st '(ctrl . #\k) '(ctrl . #\c) '(ctrl . #\k))
+    (type! st 'f9 '(ctrl . #\c) 'f9)
     (test-equal "another command still ends the run" "two\n" (editor-clipboard st))
     (delete-file (editor-filename st))))
 
@@ -1305,6 +1305,204 @@
     (test-assert "unmodified again" (not (editor-modified? st)))
     (delete-file (editor-filename st))))
 
+(test-group "a key that changes nothing is not an undo step"
+  (let ([st (open-editor "one\ntwo\n")])
+    (type! st 'end "X" '(alt . #\a) 'down)
+    (handle-key st (make-key #:symbol 'tab #:shift? #t))     ; nothing to outdent
+    (set-editor-status-message! st "")
+    (type! st '(alt . #\u))
+    (test-equal "undo takes back the last real edit" "one\ntwo\n" (buffer-text st))
+    (test-assert "leaving the buffer unmodified" (not (editor-modified? st)))
+    (type! st '(alt . #\e))
+    (test-equal "and redo puts it back" "oneX\ntwo\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "a\nb\n")])
+    (type! st '(alt . #\a) 'down '(alt . #\x) "sort-lines" 'enter)
+    (test-assert "sorting sorted lines leaves the buffer unmodified" (not (editor-modified? st)))
+    (type! st '(alt . #\u))
+    (test-equal "with nothing to undo" "Nothing to undo" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
+(test-group "changing the final newline policy is an unsaved change"
+  (let ([st (open-editor "no newline")])
+    (type! st '(alt . #\x) "final-nl" 'enter "always-add" 'enter)
+    (test-assert "the buffer is modified" (editor-modified? st))
+    (type! st '(ctrl . #\x))
+    (test-eq "so exiting asks to save" MYESNO (editor-mode st))
+    (type! st "y" 'enter)
+    (test-equal "and saving writes the newline" "no newline\n" (read-file (editor-filename st)))
+    (delete-file (editor-filename st))))
+
+(test-group "a file saved unchanged is the file read"
+  (for-each
+   (lambda (case)
+     (let ([name (temp-file (cdr case))])
+       (save-buffer (make-editor-state #:filename name #:cbuf (load-buffer name)))
+       (test-equal (string-append (car case) ": untouched") (cdr case) (read-file name))
+       (let ([st (make-editor-state #:filename name #:cbuf (load-buffer name))])
+         (type! st "X")
+         (save-buffer st)
+         (test-equal (string-append (car case) ": with an edit elsewhere")
+                     (string-append "X" (cdr case)) (read-file name)))
+       (delete-file name)))
+   '(("LS and PS in lines" . "a b c\n")
+     ("a CR in an LF file" . "a\rb\nc\n")
+     ("CR CR LF" . "a\r\r\nb\n")
+     ("mixed CRLF and LF" . "a\r\nb\nc\r\n")
+     ("mixed LF and CRLF" . "a\nb\r\nc\n")
+     ("a lone CR in a CRLF file" . "a\rb\r\nc\r\n")
+     ("CRLF" . "a\r\nb\r\n")
+     ("CR" . "a\rb\r")
+     ("no final newline" . "a\nb")))
+  (let ([name (temp-file "a b\n")])
+    (test-equal "LS and PS do not split lines" 1
+                (cbuf-line-count (load-buffer name)))
+    (delete-file name)))
+
+(test-group "saving cannot leave a file half written"
+  (define write-file-safely (@@ (gano editor) write-file-safely))
+  (define (leftovers name)
+    ;; temporary files of NAME's left in its directory
+    (let ([prefix (string-append "." (basename name) ".gano-")])
+      ((@ (ice-9 ftw) scandir) (dirname name) (lambda (f) (string-prefix? prefix f)))))
+  (let ([name (temp-file "original\n")])
+    (test-error "a write that fails part way" #t
+                (write-file-safely name (lambda (port) (put-string port "part") (error "disk full"))))
+    (test-equal "leaves the file as it was" "original\n" (read-file name))
+    (test-equal "and no temporary file" '() (leftovers name))
+    (let ([st (make-editor-state #:filename name #:cbuf (load-buffer name))])
+      (type! st "new ")
+      (save-buffer st))
+    (test-equal "a save writes the new text" "new original\n" (read-file name))
+    (test-equal "leaving no temporary file" '() (leftovers name))
+    (delete-file name))
+  (let ([name (temp-file "x\n")])
+    (chmod name #o640)
+    (save-buffer (make-editor-state #:filename name #:cbuf (load-buffer name)))
+    (test-eqv "the file's permissions are kept" #o640 (stat:perms (stat name)))
+    (delete-file name))
+  (let ([name (temp-file #f)]
+        [old-mask (umask #o027)])
+    (save-buffer (make-editor-state #:filename name #:cbuf (make-cbuf #:initial-text "new")))
+    (umask old-mask)
+    (test-eqv "a new file gets what the umask allows" #o640 (stat:perms (stat name)))
+    (delete-file name))
+  (let* ([target (temp-file "old\n")]
+         [link (string-append target ".link")])
+    (symlink target link)
+    (let ([st (make-editor-state #:filename link #:cbuf (load-buffer link))])
+      (type! st "X")
+      (save-buffer st))
+    (test-eq "a symbolic link stays a link" 'symlink (stat:type (lstat link)))
+    (test-equal "and the file it points to is written" "Xold\n" (read-file target))
+    (delete-file link)
+    (delete-file target))
+  (let* ([name (temp-file "old\n")]
+         [other (string-append name ".other")])
+    (link name other)
+    (let ([st (make-editor-state #:filename name #:cbuf (load-buffer name))])
+      (type! st "X")
+      (save-buffer st))
+    (test-equal "a hard link sees the new text too" "Xold\n" (read-file other))
+    (test-eqv "as it is still the same file" (stat:ino (stat name)) (stat:ino (stat other)))
+    (delete-file other)
+    (delete-file name)))
+
+(test-group "the character at the cursor is always on screen"
+  (let ([st (open-editor "\t日a\n" #:width 9 #:height 6)])
+    (type! st 'right)
+    (let* ([screen (editor-screen st)]
+           [row (screen-row-string screen (screen-cursor-row screen))])
+      (test-assert "a wide character at the right edge scrolls into view"
+                   (string-contains row "日"))
+      (test-assert "with both its cells on screen" (<= (+ (screen-cursor-col screen) 2) 9)))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "abcdefgh日\n" #:width 9 #:height 6)])
+    (type! st 'end 'left)
+    (test-assert "also reached by moving left from the end of the line"
+                 (string-contains (screen-row-string (editor-screen st) 0) "日"))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "abcdefgh\tx\n" #:width 9 #:height 6)])
+    (type! st 'end 'left 'left)
+    (let ([screen (editor-screen st)])
+      (test-equal "a tab at the right edge needs only its first cell" 8
+                  (screen-cursor-col screen)))
+    (delete-file (editor-filename st))))
+
+(test-group "wide characters in the status line"
+  (define (status-row name msg)
+    (let ([st (make-editor-state #:filename name #:cbuf (make-cbuf #:initial-text "x")
+                                 #:width 40 #:height 6)])
+      (set-editor-status-message! st msg)
+      (screen-row-string (editor-screen st) 3)))
+  (test-assert "a wide file name leaves the position in view"
+               (string-suffix? "Ln 1, Col 1 " (status-row "日本語のファイル.txt" "")))
+  (test-assert "so does a wide message that fits beside it"
+               (string-suffix? "Ln 1, Col 1 " (status-row "notes.txt" "保存した")))
+  (test-equal "and the row is exactly the screen's width" 40
+              (string-cells (status-row "日本語のファイル.txt" "")))
+  (let ([row (status-row (string-append (make-string 30 #\x65e5) ".txt") "")])
+    (test-equal "one too long to fit is cut at a whole character" 40 (string-cells row))))
+
+(test-group "toggling the line's normalization by name"
+  (let ([st (open-editor "café\n")])
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (test-equal "decomposes it" "café\n" (buffer-text st))
+    (test-equal "saying so" "Line decomposed (NFD)" (editor-status-message st))
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (test-equal "and composes it again" "café\n" (buffer-text st))
+    (test-equal "saying so" "Line composed (NFC)" (editor-status-message st))
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (type! st '(alt . #\u))
+    (test-equal "undone in one step" "café\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "plain\n")])
+    (type! st '(alt . #\x) "normalize" 'enter)
+    (test-equal "a line with nothing to do says so"
+                "Nothing on this line to compose or decompose" (editor-status-message st))
+    (test-assert "and is not modified" (not (editor-modified? st)))
+    (delete-file (editor-filename st))))
+
+(test-group "backspace in NFD text redraws one cell per mark"
+  ;; After each press the screen shows one mark fewer, the cursor has not
+  ;; moved, and all that is sent is BS and the cell's new contents.
+  (define (press-and-watch st)
+    (let ([before (editor-screen st)])
+      (type! st 'backspace)
+      (let ([after (editor-screen st)])
+        (list (screen-update-string before after) after))))
+  (for-each
+   (lambda (marks)
+     (let* ([cluster (apply string #\e marks)]
+            [st (open-editor (string-append "x" cluster "\n"))])
+       (type! st 'end)
+       ;; already modified, so the status line does not change too
+       (set-cbuf-modified?! (editor-cbuf st) #t)
+       (let loop ([left marks])
+         (when (pair? left)
+           (let* ([result (press-and-watch st)]
+                  [sent (car result)] [screen (cadr result)]
+                  [remaining (drop-right left 1)]
+                  [cell (apply string #\e remaining)])
+             (test-equal (format #f "~a marks: one goes" (length left))
+                         (string-append "x" cell) (string-trim-right (screen-row-string screen 0)))
+             (test-equal (format #f "~a marks: the cursor stays after the e" (length left))
+                         2 (screen-cursor-col screen))
+             (test-equal (format #f "~a marks: only that cell is redrawn" (length left))
+                         (string-append "\b" cell) sent)
+             (loop remaining))))
+       (let ([result (press-and-watch st)])
+         (test-equal "then the e itself goes" "x" (string-trim-right (screen-row-string (cadr result) 0)))
+         (test-equal "and the cursor moves back over it" 1 (screen-cursor-col (cadr result))))
+       (delete-file (editor-filename st))))
+   (list (list #\x301 #\x302 #\x303)
+         (list #\x300 #\x301 #\x302 #\x303)))
+  (let ([st (open-editor "café\n")])
+    (type! st '(alt . #\x) "normalize" 'enter 'end 'backspace)
+    (test-equal "after normalize to NFD, backspace takes the accent off" "cafe\n" (buffer-text st))
+    (test-equal "leaving the cursor after the e" '(0 4) (cursor st))
+    (delete-file (editor-filename st))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
@@ -1318,6 +1516,288 @@
     (test-equal "rather than the key being typed" "ab\n" (buffer-text st))
     (type! st '(alt . #\x) (string #\x2603))
     (test-equal "at a prompt it is still typed" (string #\x2603) (editor-prompt-input st))
+    (delete-file (editor-filename st))))
+
+
+(test-group "^K n toggles the line's normalization"
+  (let ([st (open-editor "café\n")])
+    (type! st '(ctrl . #\k) "n")
+    (test-equal "decomposing it" "café\n" (buffer-text st))
+    (test-equal "saying so" "Line decomposed (NFD)" (editor-status-message st))
+    (type! st '(ctrl . #\k) "N")
+    (test-equal "and again, composing it" "café\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let* ([st (open-editor "abc\n" #:width 80 #:height 200)])
+    (type! st '(ctrl . #\g))
+    (test-assert "the help lists it"
+                 (string-contains (string-join (cbuf-text (car ((@@ (gano editor) editor-help) st))) "\n")
+                                  "normalize   ^K n"))
+    (delete-file (editor-filename st))))
+
+(test-group "^K s selects"
+  (let ([st (open-editor "one two\nthree\n")])
+    (type! st '(ctrl . #\k) "s" "l" '(alt . #\6))
+    (test-equal "^K s l selects the line" "one two" (editor-clipboard st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "one two\nthree\n")])
+    (type! st 'right '(ctrl . #\k) "s" "w" '(alt . #\6))
+    (test-equal "^K s w the word" "one" (editor-clipboard st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K m works the mark"
+  (let ([st (open-editor "abcdef\n")])
+    (type! st 'right '(ctrl . #\k) "m" "m" 'right 'right 'right)
+    (test-assert "^K m m sets it" (cbuf-mark-set? (editor-cbuf st)))
+    (type! st '(ctrl . #\k) "m" "x")
+    (test-equal "^K m x swaps the cursor and the mark" '(0 1) (cursor st))
+    (type! st '(ctrl . #\k) "m" "c")
+    (test-assert "^K m c clears it" (not (cbuf-mark-set? (editor-cbuf st))))
+    (delete-file (editor-filename st))))
+
+(test-group "^K d deletes"
+  (let ([st (open-editor "one two\nthree\nfour\n")])
+    (type! st 'right 'right 'right '(ctrl . #\k) "d" "e")
+    (test-equal "^K d e to the end of the line" "one\nthree\nfour\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "d" "a")
+    (test-equal "^K d a to its start" "\nthree\nfour\n" (buffer-text st))
+    (type! st 'down '(ctrl . #\k) "d" "l")
+    (test-equal "^K d l the line" "\nfour\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "d" "c")
+    (test-eq "^K d c asks before clearing the buffer" MYESNO (editor-mode st))
+    (type! st "y")
+    (test-equal "and clears it (keeping the final newline)" "\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K g goes to places"
+  (let ([st (open-editor "one two\nthree\nfour\n")])
+    (type! st '(ctrl . #\k) "g" "b")
+    (test-equal "^K g b to the last line" 2 (car (cursor st)))
+    (type! st '(ctrl . #\k) "g" "t")
+    (test-equal "^K g t to the first" '(0 0) (cursor st))
+    (type! st '(ctrl . #\k) "g" "e")
+    (test-equal "^K g e to the end of the word" '(0 3) (cursor st))
+    (type! st '(ctrl . #\k) "g" "l")
+    (test-eq "^K g l asks for a line number" MGOTOLINE (editor-mode st))
+    (type! st "2" 'enter)
+    (test-equal "and goes there" '(1 0) (cursor st))
+    (type! st '(ctrl . #\k) "g" "c" "3" 'enter)
+    (test-equal "^K g c to a column" '(1 2) (cursor st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K v: viewing"
+  (let ([st (open-editor "a\nb\n")])
+    (type! st '(ctrl . #\k) "v" "p")
+    (test-eq "^K v p asks for a page number" MGOTOLINE (editor-mode st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K c: case"
+  (let ([st (open-editor "one two\n")])
+    (type! st 'right '(ctrl . #\k) "s" "w" '(ctrl . #\k) "c" "u")
+    (test-equal "^K c u makes the selection upper case" "ONE two\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "s" "a" '(ctrl . #\k) "c" "l")
+    (test-equal "^K c l lower case" "one two\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K i: indenting and commenting the region"
+  (let ([st (open-editor "a\nb\n")])
+    (type! st '(alt . #\a) 'down '(ctrl . #\k) "i" "i")
+    (test-equal "^K i i indents the region's lines" "        a\n        b\n" (buffer-text st))
+    (type! st '(alt . #\a) 'up '(ctrl . #\k) "i" "o")
+    (test-equal "^K i o outdents them" "a\nb\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K w: whitespace"
+  (let ([st (open-editor "a  \nb\t\n")])
+    (type! st '(ctrl . #\k) "w" "x")
+    (test-equal "^K w x deletes trailing whitespace" "a\nb\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K l: lines"
+  (let ([st (open-editor "one\ntwo\n")])
+    (type! st '(ctrl . #\k) "l" "d")
+    (test-equal "^K l d duplicates the line" "one\none\ntwo\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "l" "j")
+    (test-equal "^K l j joins it with the next" "one\nonetwo\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "l" "u")
+    (test-equal "^K l u moves it up" "onetwo\none\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K t: transposing"
+  (let ([st (open-editor "one\ntwo\n")])
+    (type! st '(ctrl . #\k) "t" "n")
+    (test-equal "^K t n swaps the line with the next" "two\none\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K x: cutting and copying"
+  (let ([st (open-editor "one two\n")])
+    (type! st '(ctrl . #\k) "x" "w")
+    (test-equal "^K x w cuts the word" " two\n" (buffer-text st))
+    (test-equal "into the clipboard" "one" (editor-clipboard st))
+    (type! st 'end '(ctrl . #\u))
+    (test-equal "which ^U pastes" " twoone\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K r: searching and replacing"
+  (let ([st (open-editor "a-b\n")])
+    (type! st '(ctrl . #\k) "r" "a" "-" 'enter "+" 'enter "y")
+    (test-equal "^K r a replaces every match" "a+b\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K f: the final newline"
+  (let ([st (open-editor "a")])
+    (type! st '(ctrl . #\k) "f" "p")
+    (test-equal "^K f p asks for the final newline policy"
+                "Final newline (always-add/never-add/preserve): " (editor-prompt-label st))
+    (delete-file (editor-filename st))))
+
+(test-group "^K e: entering text"
+  (let ([st (open-editor "ab\n")])
+    (type! st 'right '(ctrl . #\k) "e" "s")
+    (test-equal "^K e s inserts spaces to the next tab stop" "a       b\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+(test-group "every command has a key"
+  (test-equal "no main-mode command is left to be run only by name" '()
+              (map command-name
+                   (filter (lambda (c) (null? (command-shortcuts c MMAIN)))
+                           (command-table-commands editor-commands MMAIN)))))
+
+(test-group "home at column 5 and limit at column 72 on 80-column text"
+  (define line80 (string-concatenate (make-list 8 "1234567890")))
+  (define (set-margins! st)
+    (type! st '(ctrl . #\k) "p" "h" "5" 'enter)
+    (test-equal "^K p h sets the home column" "Home is now column 5" (editor-status-message st))
+    (type! st '(ctrl . #\k) "p" "l" "72" 'enter)
+    (test-equal "^K p l the limit column" "Limit is now column 72" (editor-status-message st)))
+  (let ([st (open-editor (string-append line80 "\n" line80 "\nabc\n\tabc\n") #:width 100)])
+    (set-margins! st)
+    (type! st 'end 'home)
+    (test-equal "home goes to column 5" '(0 4) (cursor st))
+    (type! st '(ctrl . #\k) "g" "m")
+    (test-equal "limit to column 72" '(0 71) (cursor st))
+    (type! st 'down 'home)
+    (test-equal "on the next line too" '(1 4) (cursor st))
+    (type! st '(ctrl . #\k) "g" "m")
+    (test-equal "and its limit" '(1 71) (cursor st))
+    (type! st 'down 'home)
+    (test-equal "a line shorter than the home: home goes to its end" '(2 3) (cursor st))
+    (type! st '(ctrl . #\k) "g" "m")
+    (test-equal "and so does limit" '(2 3) (cursor st))
+    (type! st 'down 'end 'home)
+    (test-equal "a tab across the home column: home goes to the tab" '(3 0) (cursor st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor (string-append "  hello  \n" (make-string 68 #\x) "\n"
+                                        (make-string 69 #\y) "\n" line80 "\n")
+                         #:width 100)])
+    (set-margins! st)
+    (type! st '(ctrl . #\k) "l" "c")
+    (let ([text (cbuf-text-cur (editor-cbuf st))])
+      (test-equal "center puts the text between home and limit"
+                  (string-append (make-string 35 #\space) "hello") text)
+      (let* ([start (string-index text #\h)]
+             [end (- (string-length text) 1)])
+        (test-equal "31 columns after the home (column 5)" 31 (- start 4))
+        (test-equal "and 32 before the limit (column 72): as even as it can be" 32 (- 71 end))))
+    (test-equal "the cursor at the start of the text" '(0 35) (cursor st))
+    (type! st 'down '(ctrl . #\k) "l" "c")
+    (test-equal "68 columns, the room between home and limit, start at the home"
+                (string-append (make-string 4 #\space) (make-string 68 #\x))
+                (cbuf-text-cur (editor-cbuf st)))
+    (type! st 'down '(ctrl . #\k) "l" "c")
+    (test-equal "69 columns do not fit, and are left alone" (make-string 69 #\y)
+                (cbuf-text-cur (editor-cbuf st)))
+    (type! st 'down '(ctrl . #\k) "l" "c")
+    (test-equal "nor does an 80-column line" line80 (cbuf-text-cur (editor-cbuf st)))
+    (type! st '(alt . #\u) '(alt . #\u) '(alt . #\u))
+    (test-equal "undo takes the centering back" "  hello  "
+                (car (cbuf-text (editor-cbuf st))))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "abc\n")])
+    (set-margins! st)
+    (type! st '(ctrl . #\k) "p" "h" "73" 'enter)
+    (test-assert "a home past the limit is refused"
+                 (string-contains (editor-status-message st) "must be from 1 to the limit column, 72"))
+    (type! st '(ctrl . #\k) "p" "h" "0" 'enter)
+    (test-assert "as is column 0" (string-contains (editor-status-message st) "must be from 1"))
+    (type! st '(ctrl . #\k) "p" "l" "4" 'enter)
+    (test-assert "and a limit before the home"
+                 (string-contains (editor-status-message st) "at least the home column, 5"))
+    (test-equal "leaving home and limit where they were" '(4 71)
+                (list (cbuf-home-pos (editor-cbuf st)) (cbuf-limit-pos (editor-cbuf st))))
+    (delete-file (editor-filename st))))
+
+;; Also changes the editor's table, so last too
+(test-group "^K introduces a command letter"
+  (command-table-add!
+   editor-commands
+   (make-command "k-test" "A test command on ^K o"
+                 (lambda (ctx) (set-editor-status-message! (command-context-editor ctx) "ran"))
+                 #:modes `((,MMAIN "^K o"))))
+  (let ([st (open-editor "ab\n")])
+    (type! st '(ctrl . #\k))
+    (test-equal "^K shows that it waits for a key" "^K" (editor-status-message st))
+    (type! st "o")
+    (test-equal "^K o runs the command bound to it" "ran" (editor-status-message st))
+    (test-equal "typing nothing" "ab\n" (buffer-text st))
+    (set-editor-status-message! st "")
+    (type! st '(ctrl . #\k) "O")
+    (test-equal "the letter's case does not matter" "ran" (editor-status-message st))
+    (type! st "x")
+    (test-equal "the key after that is typed as usual" "xab\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (for-each
+   (lambda (cancel)
+     (let ([st (open-editor "ab\n")])
+       (type! st '(ctrl . #\k) (cdr cancel))
+       (test-equal (format #f "^K ~a cancels, typing nothing" (car cancel)) "ab\n" (buffer-text st))
+       (test-equal (format #f "^K ~a clears the ^K" (car cancel)) "" (editor-status-message st))
+       (test-assert (format #f "^K ~a leaves no change" (car cancel)) (not (editor-modified? st)))
+       (type! st "y")
+       (test-equal (format #f "after ^K ~a, keys work as usual" (car cancel)) "yab\n" (buffer-text st))
+       (delete-file (editor-filename st))))
+   (list (cons "^G" '(ctrl . #\g)) (cons "space" " ") (cons "enter" 'enter)))
+  (let ([st (open-editor "ab\n")])
+    (type! st '(ctrl . #\k) "z")
+    (test-equal "an unbound letter is reported" "Unknown key: ^K z" (editor-status-message st))
+    (test-equal "and not typed" "ab\n" (buffer-text st))
+    (type! st '(ctrl . #\k) '(ctrl . #\k))
+    (test-assert "nor is a second ^K a command" (string-prefix? "Unknown key: ^K" (editor-status-message st)))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "one\ntwo\nthree\n")])
+    (type! st 'f9 'f9)
+    (test-equal "F9 cuts lines, as ^K did" "three\n" (buffer-text st))
+    (test-equal "collecting consecutive cuts" "one\ntwo\n" (editor-clipboard st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "ab\n")])
+    (type! st '(ctrl . #\w) '(ctrl . #\k) "t")
+    (test-equal "at a prompt ^K is no introducer" "t" (editor-prompt-input st))
+    (delete-file (editor-filename st)))
+  (command-table-add!
+   editor-commands
+   (make-command "kq-test" "A test command on ^K q a"
+                 (lambda (ctx) (set-editor-status-message! (command-context-editor ctx) "ran q a"))
+                 #:modes `((,MMAIN "^K q a"))))
+  (let ([st (open-editor "ab\n")])
+    (type! st '(ctrl . #\k) "q")
+    (test-equal "a group letter shows that it waits for another" "^K q" (editor-status-message st))
+    (type! st "a")
+    (test-equal "the second letter runs the command" "ran q a" (editor-status-message st))
+    (test-equal "typing nothing" "ab\n" (buffer-text st))
+    (type! st '(ctrl . #\k) "Q" "A")
+    (test-equal "in either case" "ran q a" (editor-status-message st))
+    (for-each (lambda (cancel)
+                (type! st '(ctrl . #\k) "q" cancel)
+                (test-equal (format #f "~s after the group cancels" cancel) "" (editor-status-message st))
+                (test-equal (format #f "~s after the group types nothing" cancel) "ab\n" (buffer-text st)))
+              (list '(ctrl . #\g) " " 'enter))
+    (type! st '(ctrl . #\k) "q" "z")
+    (test-equal "an unbound second letter is reported" "Unknown key: ^K q z" (editor-status-message st))
+    (type! st "y")
+    (test-equal "and then keys work as usual" "yab\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "ab\n")])
+    (type! st '(ctrl . #\k) 'eof)
+    (test-assert "end of input after ^K still quits" (editor-quit? st))
     (delete-file (editor-filename st))))
 
 (test-end "editor")

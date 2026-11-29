@@ -28,6 +28,14 @@
 ;;; "pagedown") and stored under key-binding-name, which makes an Alt
 ;;; letter case-insensitive: "A-u" also covers Alt+U, as in nano.
 ;;;
+;;; A shortcut can also be the introducer ^K followed by one or two
+;;; letters, written "^K n" or "^K s a" (and also case-insensitive):
+;;; the editor waits for the letters after ^K.  The first of two letters
+;;; names a group ("^K s" for selecting), and a letter that names a
+;;; group cannot also be a shortcut on its own.  There is just the one
+;;; introducer, and only letters follow it; this is not a general
+;;; facility for key sequences.
+;;;
 ;;; The modes and the idea of keeping functions and their shortcuts in
 ;;; one table come from nano (see attic/module/gano/global.scm).
 ;;;
@@ -104,6 +112,9 @@
 
     ;; Shortcut keys
     key-binding-name
+    introducer
+    introduced-binding-name
+    command-table-group?
 
     ;; The standard table
     standard-commands))
@@ -205,10 +216,46 @@
 ;;; SHORTCUT KEYS
 ;;; =================================================================
 
+(define introducer "^K")
+
+(define* (introduced-binding-name key #:optional (prefix introducer))
+  "The name of the shortcut PREFIX KEY, KEY being the key (or key
+   string) typed after PREFIX (^K, or ^K and a group letter): \"^K n\"
+   for n or N after ^K.  #f if KEY is not a plain letter, which is all
+   that can follow ^K."
+  (let ([key (if (string? key) (string->key key) key)])
+    (and (key-char key)
+         (not (key-modifier? key))
+         (char<? (key-char key) #\x80)
+         (char-alphabetic? (key-char key))
+         (string-append prefix " " (string (char-downcase (key-char key)))))))
+
+(define (sequence-binding-name str)
+  "The canonical name of a shortcut written \"^K <letter>\" or
+   \"^K <letter> <letter>\", or #f"
+  (let ([parts (string-split str #\space)])
+    (and (<= 2 (length parts) 3)
+         (string=? (car parts) introducer)
+         (every valid-key-string? (cdr parts))
+         (fold (lambda (k prefix) (and prefix (introduced-binding-name k prefix)))
+               introducer (cdr parts)))))
+
+(define (group-of name)
+  "The group a shortcut name like \"^K s a\" is in (\"^K s\"), or #f"
+  (let ([parts (string-split name #\space)])
+    (and (= (length parts) 3) (string-append (car parts) " " (cadr parts)))))
+
 (define (key-binding-name key)
   "The canonical name a shortcut KEY (a key or a key string) is stored
    under.  An Alt letter is case-insensitive, so Alt+U is stored as
-   \"A-u\"."
+   \"A-u\".  A string \"^K <letter>\" names the introducer followed by
+   that letter (see introduced-binding-name)."
+  (if (and (string? key) (string-index key #\space))
+      (or (sequence-binding-name key)
+          (error "a key sequence must be ^K and one or two letters" key))
+      (single-key-binding-name key)))
+
+(define (single-key-binding-name key)
   (let ([key (if (string? key) (string->key key) key)])
     (key->string
      (if (and (key-alt? key) (key-char key) (not (key-ctrl? key)))
@@ -260,7 +307,10 @@
                   (unless (mode? mode)
                     (error "command has an unknown mode" name mode))
                   (let ([names (map (lambda (k)
-                                      (unless (and (string? k) (valid-key-string? k))
+                                      (unless (and (string? k)
+                                                   (if (string-index k #\space)
+                                                       (sequence-binding-name k)
+                                                       (valid-key-string? k)))
                                         (error "command has an invalid shortcut" name k))
                                       (key-binding-name k))
                                     keys)])
@@ -339,7 +389,9 @@
 
 (define (run-command command context . values)
   "Run COMMAND on CONTEXT with VALUES, one for each of its inputs.
-   Returns what the command procedure returns."
+   Returns what the command procedure returns.  A command that turns
+   out to change nothing leaves no undo step (and does not mark the
+   buffer modified)."
   (let ([inputs (command-inputs command)])
     (unless (= (length values) (length inputs))
       (error (format #f "~a takes ~a input(s)" (command-name command) (length inputs))
@@ -350,21 +402,29 @@
                                  (command-input-kind input))
                          value)))
               inputs values)
-    (apply (command-procedure command) context values)))
+    (cbuf-call-dropping-empty-undo
+     (command-context-cbuf context)
+     (lambda () (apply (command-procedure command) context values)))))
 
 ;;; =================================================================
 ;;; TABLES
 ;;; =================================================================
 
 (define-record-type <command-table>
-  (%make-command-table by-name by-key order)
+  (%make-command-table by-name by-key groups order)
   command-table?
   (by-name table-by-name)                 ; name -> command
   (by-key table-by-key)                   ; (mode . key-name) -> command
+  (groups table-groups)                   ; (mode . "^K s") -> #t for each group
   (order table-order set-table-order!))   ; commands, newest first
 
 (define (make-command-table)
-  (%make-command-table (make-hash-table) (make-hash-table) '()))
+  (%make-command-table (make-hash-table) (make-hash-table) (make-hash-table) '()))
+
+(define (command-table-group? table mode prefix)
+  "Is PREFIX (such as \"^K s\") a group of shortcuts in MODE, so that
+   another letter follows it?"
+  (hash-ref (table-groups table) (cons mode prefix) #f))
 
 (define (command-table-add! table command)
   "Add COMMAND to TABLE.  It is an error for its name, or one of its
@@ -380,13 +440,24 @@
                       (when other
                         (error (format #f "~a in ~a mode already runs ~a"
                                        k mode (command-name other))
+                               name)))
+                    ;; a group letter cannot also be a shortcut on its own
+                    (when (hash-ref (table-groups table) (cons mode k))
+                      (error (format #f "~a in ~a mode is a group of shortcuts" k mode) name))
+                    (let ([group (group-of k)])
+                      (when (and group (hash-ref (table-by-key table) (cons mode group)))
+                        (error (format #f "~a in ~a mode already runs ~a" group mode
+                                       (command-name (hash-ref (table-by-key table) (cons mode group))))
                                name))))
                   keys)])
      (command-mode-alist command))
     (hash-set! (table-by-name table) name command)
     (for-each (match-lambda
                 [(mode . keys)
-                 (for-each (lambda (k) (hash-set! (table-by-key table) (cons mode k) command))
+                 (for-each (lambda (k)
+                             (hash-set! (table-by-key table) (cons mode k) command)
+                             (let ([group (group-of k)])
+                               (when group (hash-set! (table-groups table) (cons mode group) #t))))
                            keys)])
               (command-mode-alist command))
     (set-table-order! table (cons command (table-order table)))
@@ -396,9 +467,14 @@
   "The command called NAME, or #f"
   (hash-ref (table-by-name table) name #f))
 
-(define (command-table-key-ref table mode key)
-  "The command KEY (a key or key string) runs in MODE, or #f"
-  (hash-ref (table-by-key table) (cons mode (key-binding-name key)) #f))
+(define* (command-table-key-ref table mode key #:optional (introduced #f))
+  "The command KEY (a key or key string) runs in MODE, or #f.  With
+   INTRODUCED, the command KEY runs after it: #t for ^K, or a group
+   such as \"^K s\" (#f if KEY is not a letter)."
+  (let ([name (cond [(not introduced) (key-binding-name key)]
+                    [(string? introduced) (introduced-binding-name key introduced)]
+                    [else (introduced-binding-name key)])])
+    (and name (hash-ref (table-by-key table) (cons mode name) #f))))
 
 (define* (command-table-commands table #:optional mode)
   "TABLE's commands in the order added; only those available in MODE if
@@ -474,11 +550,12 @@
       (cbuf-backward-char! cbuf)))
 
 (define (backspace-joining! cbuf)
-  "Delete the character before the cursor; at the start of a line, join
-   it to the previous line"
+  "Delete the character before the cursor, or the last combining mark on
+   it if it has any; at the start of a line, join it to the previous
+   line"
   (cond
    [(not (cbuf-beginning-of-line? cbuf))
-    (cbuf-backspace! cbuf)]
+    (cbuf-backspace-mark! cbuf)]
    [(> (cbuf-line-cur cbuf) 0)
     ;; record undo before moving, so undo puts the cursor back here
     (let ([line (cbuf-line-cur cbuf)])
@@ -572,13 +649,22 @@
 (buffer-command "line-end"    "Go to the end of the line" cbuf-end-of-line!
                 `(,MMAIN "^E" "end"))
 (buffer-command "home"        "Go to the line's home position" cbuf-goto-home!
-                `(,MMAIN "home"))
-(buffer-command "limit"       "Go to the line's limit position" cbuf-goto-limit!)
+                `(,MMAIN "home" "^K g h"))
+(asking-command "set-home"    "Set the home column"
+                (list (ask 'integer "Home column (from 1)" #:mode MGOTOLINE))
+                (lambda (cbuf column) (cbuf-set-home-column! cbuf (- column 1)) column)
+                `(,MMAIN "^K p h"))
+(asking-command "set-limit"   "Set the limit column"
+                (list (ask 'integer "Limit column (from 1)" #:mode MGOTOLINE))
+                (lambda (cbuf column) (cbuf-set-limit-column! cbuf (- column 1)) column)
+                `(,MMAIN "^K p l"))
+(buffer-command "limit"       "Go to the line's limit position" cbuf-goto-limit!
+                `(,MMAIN "^K g m"))
 (buffer-command "first-line"  "Go to the first line of the file" cbuf-beginning-of-buffer!
-                `(,MMAIN "A-\\" "C-home")
+                `(,MMAIN "A-\\" "C-home" "^K g t")
                 `(,MSEARCH "^Y") `(,MREPLACE "^Y") `(,MREPLACEWITH "^Y") `(,MGOTOLINE "^Y"))
 (buffer-command "last-line"   "Go to the last line of the file" cbuf-end-of-buffer!
-                `(,MMAIN "A-/" "C-end")
+                `(,MMAIN "A-/" "C-end" "^K g b")
                 `(,MSEARCH "^V") `(,MREPLACE "^V") `(,MREPLACEWITH "^V") `(,MGOTOLINE "^V"))
 (buffer-command "page-up"     "Go up one screenful" cbuf-page-up!
                 `(,MMAIN "pageup" "^Y"))
@@ -587,16 +673,19 @@
 (asking-command "goto-line"   "Go to a line number"
                 (list (ask 'integer "Enter line number" #:mode MGOTOLINE))
                 (lambda (cbuf line) (cbuf-goto-line! cbuf (- line 1)))
-                `(,MMAIN "^_" "A-g"))
+                `(,MMAIN "^_" "A-g" "^K g l"))
 (asking-command "goto-col"    "Go to a column number"
                 (list (ask 'integer "Enter column number" #:mode MGOTOLINE))
-                (lambda (cbuf column) (cbuf-move-to-column! cbuf (- column 1))))
+                (lambda (cbuf column) (cbuf-move-to-column! cbuf (- column 1)))
+                `(,MMAIN "^K g c"))
 (asking-command "set-line"    "Go to a line, keeping the column"
                 (list (ask 'integer "Enter line number" #:mode MGOTOLINE))
-                (lambda (cbuf line) (cbuf-set-y! cbuf (- line 1))))
+                (lambda (cbuf line) (cbuf-set-y! cbuf (- line 1)))
+                `(,MMAIN "^K g k"))
 (asking-command "set-index"   "Go to a character index on the line"
                 (list (ask 'integer "Enter character index (from 0)" #:mode MGOTOLINE))
-                (lambda (cbuf index) (cbuf-set-x! cbuf index 'index)))
+                (lambda (cbuf index) (cbuf-set-x! cbuf index 'index))
+                `(,MMAIN "^K g i"))
 
 ;;; ---- Moving by word, sentence and paragraph ---------------------
 
@@ -604,10 +693,14 @@
                 `(,MMAIN "C-right" "A-f"))
 (buffer-command "prev-word"   "Go to the start of the previous word" cbuf-backward-word!
                 `(,MMAIN "C-left" "A-b"))
-(buffer-command "word-start"  "Go to the start of this word" cbuf-beginning-of-word!)
-(buffer-command "word-end"    "Go to the end of this word" cbuf-end-of-word!)
-(buffer-command "next-sent"   "Go to the start of the next sentence" cbuf-forward-sentence!)
-(buffer-command "prev-sent"   "Go to the start of this sentence" cbuf-backward-sentence!)
+(buffer-command "word-start"  "Go to the start of this word" cbuf-beginning-of-word!
+                `(,MMAIN "^K g a"))
+(buffer-command "word-end"    "Go to the end of this word" cbuf-end-of-word!
+                `(,MMAIN "^K g e"))
+(buffer-command "next-sent"   "Go to the start of the next sentence" cbuf-forward-sentence!
+                `(,MMAIN "^K g n"))
+(buffer-command "prev-sent"   "Go to the start of this sentence" cbuf-backward-sentence!
+                `(,MMAIN "^K g p"))
 (buffer-command "next-para"   "Go to the end of the paragraph" cbuf-forward-paragraph!
                 `(,MMAIN "C-down" "A-)"))
 (buffer-command "prev-para"   "Go to the start of the paragraph" cbuf-backward-paragraph!
@@ -633,7 +726,8 @@
 (frame-command "view-prev"   "Show the previous page"
                (lambda (cbuf frame) (frame-preceding-page cbuf frame 1))
                `(,MMAIN "A-pageup") `(,MHELP "pageup" "^Y" "A-space"))
-(frame-command "view-cursor" "Scroll so the cursor can be seen" frame-update-frame)
+(frame-command "view-cursor" "Scroll so the cursor can be seen" frame-update-frame
+                `(,MMAIN "^K v c"))
 
 ;; Redrawing is wanted wherever the screen can be garbled (by noise on
 ;; a serial line, or another program's output): in every mode.
@@ -648,19 +742,22 @@
                (view-procedure
                 (lambda (cbuf frame page)
                   (frame-page-position-absolute cbuf frame (- page 1))))
-               #:inputs (list (ask 'integer "Enter page number" #:mode MGOTOLINE))))
+               #:inputs (list (ask 'integer "Enter page number" #:mode MGOTOLINE))
+               #:modes `((,MMAIN "^K v p"))))
 (command-table-add!
  standard-commands
  (make-command "view-fwd"    "Show a page N pages on"
                (view-procedure
                 (lambda (cbuf frame n) (frame-page-position-forward cbuf frame n)))
-               #:inputs (list (ask 'integer "Number of pages forward" #:mode MGOTOLINE))))
+               #:inputs (list (ask 'integer "Number of pages forward" #:mode MGOTOLINE))
+               #:modes `((,MMAIN "^K v f"))))
 (command-table-add!
  standard-commands
  (make-command "view-back"   "Show a page N pages back"
                (view-procedure
                 (lambda (cbuf frame n) (frame-page-position-backward cbuf frame n)))
-               #:inputs (list (ask 'integer "Number of pages back" #:mode MGOTOLINE))))
+               #:inputs (list (ask 'integer "Number of pages back" #:mode MGOTOLINE))
+               #:modes `((,MMAIN "^K v b"))))
 
 ;;; ---- Inserting and deleting -------------------------------------
 
@@ -670,68 +767,90 @@
                 `(,MMAIN "A-v"))
 (asking-command "insert-text" "Insert a line of text"
                 (list (ask 'string "Text to insert"))
-                cbuf-insert-string!)
+                cbuf-insert-string!
+                `(,MMAIN "^K e t"))
 (buffer-command "newline"     "Insert a line break" cbuf-insert-newline!
                 `(,MMAIN "enter"))
-(buffer-command "newl-indent" "Insert a line break and indent" cbuf-newline-and-indent!)
+(buffer-command "newl-indent" "Insert a line break and indent" cbuf-newline-and-indent!
+                `(,MMAIN "^K l i"))
 ;; No shortcut: the Tab key types a tab character, as in nano
-(buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!)
+(buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!
+                `(,MMAIN "^K e s"))
 (buffer-command "delete"      "Delete the character under the cursor" delete-joining!
                 `(,MMAIN "delete" "^D"))
 (buffer-command "backspace"   "Delete the character before the cursor" backspace-joining!
                 `(,MMAIN "backspace"))
-(buffer-command "del-line"    "Delete the current line" cbuf-delete-line!)
-(buffer-command "join-lines"  "Join this line and the next" cbuf-join-lines!)
+(buffer-command "del-line"    "Delete the current line" cbuf-delete-line!
+                `(,MMAIN "^K d l"))
+(buffer-command "join-lines"  "Join this line and the next" cbuf-join-lines!
+                `(,MMAIN "^K l j"))
 (buffer-command "del-word"    "Delete the word after the cursor" cbuf-delete-word-forward!
-                `(,MMAIN "C-delete"))
+                `(,MMAIN "C-delete" "^K d w"))
 (buffer-command "del-word-bk" "Delete the word before the cursor" cbuf-delete-word-backward!
-                `(,MMAIN "A-backspace"))
-(buffer-command "del-to-end"  "Delete to the end of the line" cbuf-delete-to-end-of-line!)
+                `(,MMAIN "A-backspace" "^K d b"))
+(buffer-command "del-to-end"  "Delete to the end of the line" cbuf-delete-to-end-of-line!
+                `(,MMAIN "^K d e"))
 (buffer-command "del-to-bol"  "Delete to the start of the line"
-                cbuf-delete-to-beginning-of-line!)
-(buffer-command "del-region"  "Delete the selected text" delete-selection!)
+                cbuf-delete-to-beginning-of-line!
+                `(,MMAIN "^K d a"))
+(buffer-command "del-region"  "Delete the selected text" delete-selection!
+                `(,MMAIN "^K d r"))
 (asking-command "clear"       "Delete all text in the buffer"
                 (list (ask 'yes-no "Delete all text in the buffer?"))
-                (lambda (cbuf yes?) (when yes? (cbuf-clear! cbuf)) yes?))
+                (lambda (cbuf yes?) (when yes? (cbuf-clear! cbuf)) yes?)
+                `(,MMAIN "^K d c"))
 (asking-command "set-text"    "Replace all text with a line of text"
                 (list (ask 'string "New buffer text"))
                 (lambda (cbuf text)
                   ;; Loading a string marks the buffer unmodified, as for
                   ;; reading a file; here it is an edit
                   (cbuf-load-from-string! cbuf text)
-                  (set-cbuf-modified?! cbuf #t)))
+                  (set-cbuf-modified?! cbuf #t))
+                `(,MMAIN "^K e a"))
 
 ;;; ---- Mark and selection -----------------------------------------
 
 (buffer-command "set-mark"    "Start selecting text at the cursor" cbuf-set-mark!
-                `(,MMAIN "^^" "A-a"))
-(buffer-command "clear-mark"  "Stop selecting text" cbuf-clear-mark!)
-(buffer-command "swap-mark"   "Swap the cursor and the mark" cbuf-exchange-point-and-mark!)
-(buffer-command "select-all"  "Select the whole buffer" cbuf-select-all!)
-(buffer-command "select-line" "Select the current line" cbuf-select-line!)
-(buffer-command "select-word" "Select the word at the cursor" cbuf-select-word!)
-(buffer-command "select-sent" "Select the current sentence" cbuf-select-sentence!)
-(buffer-command "select-para" "Select the current paragraph" cbuf-select-paragraph!)
+                `(,MMAIN "^^" "A-a" "^K m m"))
+(buffer-command "clear-mark"  "Stop selecting text" cbuf-clear-mark!
+                `(,MMAIN "^K m c"))
+(buffer-command "swap-mark"   "Swap the cursor and the mark" cbuf-exchange-point-and-mark!
+                `(,MMAIN "^K m x"))
+(buffer-command "select-all"  "Select the whole buffer" cbuf-select-all!
+                `(,MMAIN "^K s a"))
+(buffer-command "select-line" "Select the current line" cbuf-select-line!
+                `(,MMAIN "^K s l"))
+(buffer-command "select-word" "Select the word at the cursor" cbuf-select-word!
+                `(,MMAIN "^K s w"))
+(buffer-command "select-sent" "Select the current sentence" cbuf-select-sentence!
+                `(,MMAIN "^K s s"))
+(buffer-command "select-para" "Select the current paragraph" cbuf-select-paragraph!
+                `(,MMAIN "^K s p"))
 (buffer-command "sel-fwd-wrd" "Extend the selection one word forward"
                 cbuf-extend-selection-forward-word!
-                `(,MMAIN "C-S-right"))
+                `(,MMAIN "C-S-right" "^K s f"))
 (buffer-command "sel-bk-word" "Extend the selection one word back"
                 cbuf-extend-selection-backward-word!
-                `(,MMAIN "C-S-left"))
+                `(,MMAIN "C-S-left" "^K s b"))
 
 ;;; ---- Cut, copy and paste ----------------------------------------
 
-(buffer-command "cut"         "Cut the selected text" cbuf-cut-region!)
+(buffer-command "cut"         "Cut the selected text" cbuf-cut-region!
+                `(,MMAIN "^K x r"))
 (buffer-command "copy"        "Copy the selected text" cbuf-copy-region!
                 `(,MMAIN "A-6"))
 (buffer-command "paste"       "Paste the cut buffer" cbuf-paste!
                 `(,MMAIN "^U"))
-(buffer-command "paste-prev"  "Paste the previously cut text" cbuf-paste-previous!)
+(buffer-command "paste-prev"  "Paste the previously cut text" cbuf-paste-previous!
+                `(,MMAIN "^K x p"))
 (buffer-command "cut-line"    "Cut the current line" cbuf-cut-line!
-                `(,MMAIN "^K"))
-(buffer-command "copy-line"   "Copy the current line" cbuf-copy-line!)
-(buffer-command "cut-word"    "Cut the word at the cursor" cbuf-cut-word!)
-(buffer-command "copy-word"   "Copy the word at the cursor" cbuf-copy-word!)
+                `(,MMAIN "F9"))           ; F9, as in nano: ^K is the introducer
+(buffer-command "copy-line"   "Copy the current line" cbuf-copy-line!
+                `(,MMAIN "^K x l"))
+(buffer-command "cut-word"    "Cut the word at the cursor" cbuf-cut-word!
+                `(,MMAIN "^K x w"))
+(buffer-command "copy-word"   "Copy the word at the cursor" cbuf-copy-word!
+                `(,MMAIN "^K x c"))
 
 ;;; ---- Undo -------------------------------------------------------
 
@@ -753,11 +872,13 @@
 (asking-command "search-ci"   "Search forward, ignoring case"
                 (list (ask 'string "Search (ignoring case)" #:mode MSEARCH))
                 (lambda (cbuf pattern)
-                  (cbuf-search-forward! cbuf pattern #:case-insensitive? #t)))
+                  (cbuf-search-forward! cbuf pattern #:case-insensitive? #t))
+                `(,MMAIN "^K r c"))
 (asking-command "search-word" "Search forward for a whole word"
                 (list (ask 'string "Search (whole word)" #:mode MSEARCH))
                 (lambda (cbuf pattern)
-                  (cbuf-search-forward! cbuf pattern #:whole-word? #t)))
+                  (cbuf-search-forward! cbuf pattern #:whole-word? #t))
+                `(,MMAIN "^K r w"))
 (asking-command "replace"     "Replace the next match of some text"
                 (list (ask 'string "Search (to replace)" #:mode MREPLACE)
                       (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t))
@@ -766,39 +887,46 @@
 (asking-command "replace-sel" "Replace the selection if it matches"
                 (list (ask 'string "Replace the selection if it is" #:mode MREPLACE)
                       (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t))
-                cbuf-search-replace!)
+                cbuf-search-replace!
+                `(,MMAIN "^K r s"))
 (asking-command "replace-all" "Replace every match of some text"
                 (list (ask 'string "Search (to replace all)" #:mode MREPLACE)
                       (ask 'string "Replace with" #:mode MREPLACEWITH #:empty-ok? #t)
                       (ask 'yes-no "Replace every match?"))
                 (lambda (cbuf search replace yes?)
-                  (and yes? (cbuf-search-replace-all! cbuf search replace))))
+                  (and yes? (cbuf-search-replace-all! cbuf search replace)))
+                `(,MMAIN "^K r a"))
 
 ;;; ---- Lines ------------------------------------------------------
 
 (buffer-command "dup-line"    "Duplicate the current line" cbuf-duplicate-line!
-                `(,MMAIN "A-d"))
+                `(,MMAIN "A-d" "^K l d"))
 (buffer-command "line-up"     "Move the current line up" cbuf-move-line-up!
-                `(,MMAIN "A-S-up"))
+                `(,MMAIN "A-S-up" "^K l u"))
 (buffer-command "line-down"   "Move the current line down" cbuf-move-line-down!
-                `(,MMAIN "A-S-down"))
+                `(,MMAIN "A-S-down" "^K l n"))
 (buffer-command "swap-prev"   "Swap this line with the one above"
-                cbuf-swap-current-and-previous-line!)
+                cbuf-swap-current-and-previous-line!
+                `(,MMAIN "^K t p"))
 (buffer-command "swap-next"   "Swap this line with the one below"
-                cbuf-swap-current-and-following-line!)
+                cbuf-swap-current-and-following-line!
+                `(,MMAIN "^K t n"))
 (buffer-command "swap-char-b" "Swap this character with the one before"
                 cbuf-swap-current-and-previous-grapheme!
-                `(,MMAIN "^T"))
+                `(,MMAIN "^T" "^K t b"))
 (buffer-command "swap-char-f" "Swap this character with the one after"
-                cbuf-swap-current-and-following-grapheme!)
+                cbuf-swap-current-and-following-grapheme!
+                `(,MMAIN "^K t f"))
 ;; The buffer's home and limit (columns 0 to 79 unless changed) are
 ;; taken as the columns to center between, whether or not they are
 ;; presentation positions.
 (buffer-command "center"      "Center the current line"
                 (lambda (cbuf)
                   (cbuf-center-line! cbuf #:home (cbuf-home-pos cbuf)
-                                     #:limit (cbuf-limit-pos cbuf))))
-(buffer-command "sort-lines"  "Sort the lines of the region" cbuf-sort-lines-in-region!)
+                                     #:limit (cbuf-limit-pos cbuf)))
+                `(,MMAIN "^K l c"))
+(buffer-command "sort-lines"  "Sort the lines of the region" cbuf-sort-lines-in-region!
+                `(,MMAIN "^K l s"))
 
 ;;; ---- Indentation and comments -----------------------------------
 
@@ -806,49 +934,77 @@
                 `(,MMAIN "A-}"))
 (buffer-command "outdent"     "Unindent the current line" cbuf-outdent-line!
                 `(,MMAIN "A-{"))
-(buffer-command "indent-reg"  "Indent the lines of the region" cbuf-indent-region!)
+(buffer-command "indent-reg"  "Indent the lines of the region" cbuf-indent-region!
+                `(,MMAIN "^K i i"))
 (buffer-command "outdent-reg" "Unindent the lines of the region" cbuf-outdent-region!
-                `(,MMAIN "S-tab"))
+                `(,MMAIN "S-tab" "^K i o"))
 (buffer-command "align"       "Align the region's indentation"
-                cbuf-align-indents-in-region!)
+                cbuf-align-indents-in-region!
+                `(,MMAIN "^K i a"))
 (buffer-command "comment"     "Comment out the current line" cbuf-comment-line!
                 `(,MMAIN "A-3"))
-(buffer-command "comment-reg" "Comment the lines of the region" cbuf-comment-region!)
-(buffer-command "uncomment"   "Uncomment the lines of the region" cbuf-uncomment-region!)
+(buffer-command "comment-reg" "Comment the lines of the region" cbuf-comment-region!
+                `(,MMAIN "^K i c"))
+(buffer-command "uncomment"   "Uncomment the lines of the region" cbuf-uncomment-region!
+                `(,MMAIN "^K i u"))
 (command-table-add!
  standard-commands
  (make-command "set-comment" "Set the line comment string"
                (lambda (ctx str) (cbuf-set-comment-string! str))
-               #:inputs (list (ask 'string "Comment string"))))
+               #:inputs (list (ask 'string "Comment string"))
+               #:modes `((,MMAIN "^K i s"))))
 
 ;;; ---- Case -------------------------------------------------------
 
-(buffer-command "upcase"      "Make the region upper case" cbuf-upcase-region!)
-(buffer-command "downcase"    "Make the region lower case" cbuf-downcase-region!)
-(buffer-command "capitalize"  "Capitalize the region" cbuf-capitalize-region!)
-(buffer-command "titlecase"   "Make the region title case" cbuf-titlecase-region!)
+;; NFD gives each accent as its own combining mark (which backspace then
+;; deletes one at a time); NFC composes them into single characters.
+(buffer-command "normalize"   "Toggle the line between NFC and NFD"
+                cbuf-toggle-line-normalization!
+                `(,MMAIN "^K n"))         ; n for normalization
+(buffer-command "upcase"      "Make the region upper case" cbuf-upcase-region!
+                `(,MMAIN "^K c u"))
+(buffer-command "downcase"    "Make the region lower case" cbuf-downcase-region!
+                `(,MMAIN "^K c l"))
+(buffer-command "capitalize"  "Capitalize the region" cbuf-capitalize-region!
+                `(,MMAIN "^K c c"))
+(buffer-command "titlecase"   "Make the region title case" cbuf-titlecase-region!
+                `(,MMAIN "^K c t"))
 
 ;;; ---- Whitespace -------------------------------------------------
 
-(buffer-command "tabify"      "Turn spaces into tabs in the buffer" cbuf-tabify-buffer!)
-(buffer-command "untabify"    "Turn tabs into spaces in the buffer" cbuf-untabify-buffer!)
+(buffer-command "tabify"      "Turn spaces into tabs in the buffer" cbuf-tabify-buffer!
+                `(,MMAIN "^K w t"))
+(buffer-command "untabify"    "Turn tabs into spaces in the buffer" cbuf-untabify-buffer!
+                `(,MMAIN "^K w u"))
 (buffer-command "tabify-reg"  "Turn spaces into tabs in the region"
-                cbuf-tabify-lines-in-selected-region!)
+                cbuf-tabify-lines-in-selected-region!
+                `(,MMAIN "^K w r"))
 (buffer-command "untabify-rg" "Turn tabs into spaces in the region"
-                cbuf-untabify-lines-in-selected-region!)
+                cbuf-untabify-lines-in-selected-region!
+                `(,MMAIN "^K w e"))
 (buffer-command "trim-trail"  "Delete trailing whitespace"
-                cbuf-delete-trailing-whitespace!)
+                cbuf-delete-trailing-whitespace!
+                `(,MMAIN "^K w x"))
 (buffer-command "trim-region" "Trim whitespace around the selection"
-                cbuf-trim-whitespace!)
+                cbuf-trim-whitespace!
+                `(,MMAIN "^K w s"))
 
 ;;; ---- Final newline ----------------------------------------------
 
 (asking-command "final-nl"    "Set the final newline policy"
                 (list (ask 'choice "Final newline" #:choices '("always-add" "never-add" "preserve")))
+                ;; A setting, not an edit, so there is nothing to undo;
+                ;; but if it changes what saving writes, there are
+                ;; unsaved changes
                 (lambda (cbuf policy)
-                  (cbuf-set-final-newline-policy! cbuf (string->symbol policy))))
+                  (let ([before (cbuf->text cbuf)])
+                    (cbuf-set-final-newline-policy! cbuf (string->symbol policy))
+                    (unless (equal? (cbuf->text cbuf) before)
+                      (set-cbuf-modified?! cbuf #t))))
+                `(,MMAIN "^K f p"))
 (buffer-command "apply-fnl"   "Apply the final newline policy"
-                cbuf-normalize-final-newline!)
+                cbuf-normalize-final-newline!
+                `(,MMAIN "^K f a"))
 
 ;;; ---- Messages for results ---------------------------------------
 
@@ -857,6 +1013,13 @@
 
 (define (not-found found?) (and (not found?) "Not found"))
 
+(report! "set-home" (lambda (column) (format #f "Home is now column ~a" column)))
+(report! "set-limit" (lambda (column) (format #f "Limit is now column ~a" column)))
+(report! "normalize" (lambda (form)
+                       (case form
+                         [(nfd) "Line decomposed (NFD)"]
+                         [(nfc) "Line composed (NFC)"]
+                         [else "Nothing on this line to compose or decompose"])))
 (for-each (lambda (name) (report! name not-found))
           '("search" "search-back" "search-ci" "search-word" "replace"))
 (report! "replace-sel" (lambda (replaced?) (and (not replaced?) "The selection does not match")))

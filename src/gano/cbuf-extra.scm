@@ -66,6 +66,9 @@
     cbuf-swap-current-and-following-line!
     cbuf-swap-current-and-previous-grapheme!
     cbuf-swap-current-and-following-grapheme!
+
+    ;; Unicode normalization
+    cbuf-toggle-line-normalization!
     
     ;; Sorting operations
     cbuf-sort-lines-in-region!
@@ -713,6 +716,68 @@
             
             ;; Mark as modified
             (set-cbuf-modified?! cbuf #t)))))))
+
+;;; =================================================================
+;;; UNICODE NORMALIZATION
+;;; =================================================================
+
+(define (split-into-clusters text sgr-list)
+  "TEXT as a list of (cluster . sgr): each base character with the
+   combining marks after it, and the attributes of its first character"
+  (let loop ([i (- (string-length text) 1)] [end (string-length text)] [acc '()])
+    (cond
+     [(< i 0)
+      (if (> end 0) (cons (cons (substring text 0 end) (list-ref sgr-list 0)) acc) acc)]
+     [(char-combining-mark? (string-ref text i)) (loop (- i 1) end acc)]
+     [else (loop (- i 1) i (cons (cons (substring text i end) (list-ref sgr-list i)) acc))])))
+
+(define (normalize-with-attributes text sgr-list normalize)
+  "TEXT normalized by NORMALIZE, with attributes: (new-text . new-sgr-list).
+   With the same attributes throughout, the whole text is normalized
+   (so Hangul syllables compose and decompose); otherwise each cluster
+   is, keeping its attributes."
+  (if (or (null? sgr-list) (every (lambda (s) (equal? s (car sgr-list))) sgr-list))
+      (let ([new (normalize text)])
+        (cons new (if (null? sgr-list) '() (make-list (string-length new) (car sgr-list)))))
+      (let ([parts (map (lambda (c) (cons (normalize (car c)) (cdr c)))
+                        (split-into-clusters text sgr-list))])
+        (cons (string-concatenate (map car parts))
+              (append-map (lambda (p) (make-list (string-length (car p)) (cdr p))) parts)))))
+
+(define* (cbuf-toggle-line-normalization! cbuf #:key (undo? #t))
+  "Convert the current line between the Unicode normalization forms: to
+   NFD (decomposed) if it is in NFC and NFD differs, else to NFC
+   (composed).  The cursor and the mark stay on the characters they were
+   on.  Returns 'nfd or 'nfc, the form the line was converted to, or #f
+   if there was nothing to compose or decompose.  Raises an error,
+   changing nothing, if decomposing would give a character more
+   combining marks than the buffer allows."
+  (let* ([line (cbuf-line-cur cbuf)]
+         [text (cbuf-text-cur cbuf)]
+         [form (if (and (string=? text (string-normalize-nfc text))
+                        (not (string=? text (string-normalize-nfd text))))
+                   'nfd
+                   'nfc)]
+         [normalize (if (eq? form 'nfd) string-normalize-nfd string-normalize-nfc)]
+         [result (normalize-with-attributes text (cbuf-sgr-list-cur cbuf) normalize)]
+         [new-text (car result)])
+    (and (not (string=? new-text text))
+         (begin
+           (validate-combining-mark-limits new-text)
+           (let* ([metrics (cbuf-metrics-cur cbuf)]
+                  ;; where a position goes: past the normalized text before it
+                  [moved (lambda (x-data)
+                           (count-base-characters
+                            (normalize (substring text 0 (text-metrics-x-data->x-index metrics x-data)))))]
+                  [new-x (moved (cbuf-x-data cbuf))]
+                  [new-mark-x (and (cbuf-mark-set? cbuf) (= (cbuf-mark-line cbuf) line)
+                                   (moved (cbuf-mark-x-data cbuf)))])
+             (cbuf-save-line-range-undo! cbuf line line undo?)
+             (cbuf-set-text-cur! cbuf new-text (cdr result))
+             (cbuf-set-x! cbuf (min new-x (cbuf-text-cur-base-length cbuf)) 'data)
+             (when new-mark-x
+               (set-cbuf-mark-x-data! cbuf (min new-mark-x (cbuf-text-cur-base-length cbuf))))
+             form)))))
 
 ;;; =================================================================
 ;;; TAB CONVERSION (Needs undo support)

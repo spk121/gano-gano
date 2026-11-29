@@ -1636,5 +1636,61 @@
     (cbuf-clear! cbuf)
     (test-assert "as clearing the buffer does" (not (cbuf-mark-set? cbuf)))))
 
+(test-group "an edit that changes nothing leaves no undo step"
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-clear-undo-history! cbuf) (set-cbuf-modified?! cbuf #f)
+    (cbuf-call-dropping-empty-undo cbuf
+      (lambda () (cbuf-delete-region! cbuf 0 1 0 1) (set-cbuf-modified?! cbuf #t)))
+    (test-assert "the empty step is dropped" (not (cbuf-can-undo? cbuf)))
+    (test-assert "and the modified flag put back" (not (cbuf-modified? cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-insert-char! cbuf #\x)
+    (cbuf-undo cbuf)
+    (cbuf-call-dropping-empty-undo cbuf (lambda () (cbuf-delete-region! cbuf 0 1 0 1)))
+    (test-assert "the redo history survives it" (cbuf-can-redo? cbuf))
+    (cbuf-redo! cbuf)
+    (test-equal "and redo still works" "xabc" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (test-equal "the thunk's value is returned" 42
+                (cbuf-call-dropping-empty-undo cbuf (lambda () (cbuf-insert-char! cbuf #\x) 42)))
+    (test-assert "a real edit keeps its step" (cbuf-can-undo? cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-call-dropping-empty-undo cbuf
+      (lambda () (cbuf-insert-char! cbuf #\x) (cbuf-backspace! cbuf #:undo? #f)))
+    (test-assert "one that puts the text back as it was is dropped too"
+                 (not (cbuf-can-undo? cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (cbuf-call-dropping-empty-undo cbuf
+      (lambda () (cbuf-insert-char! cbuf #\x) (cbuf-insert-char! cbuf #\y)))
+    (test-equal "two steps are left alone" 2 (length (cbuf-undo-list cbuf)))))
+
+(test-group "backspace takes combining marks off one at a time"
+  (let ([cbuf (make-cbuf #:initial-text "ae\u0301\u0302\u0303b")])
+    (cbuf-set-x! cbuf 2 'data)                       ; after the e and its three marks
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "the last mark goes" "ae\u0301\u0302b" (cbuf-text-cur cbuf))
+    (test-equal "the cursor stays after the character" 2 (cbuf-x-data cbuf))
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "then the next" "ae\u0301b" (cbuf-text-cur cbuf))
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "then the first" "aeb" (cbuf-text-cur cbuf))
+    (test-equal "the cursor still after the e" 2 (cbuf-x-data cbuf))
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "and then the letter itself" "ab" (cbuf-text-cur cbuf))
+    (test-equal "the cursor moving back over it" 1 (cbuf-x-data cbuf))
+    (cbuf-undo cbuf)
+    (test-equal "each is its own undo step" "aeb" (cbuf-text-cur cbuf))
+    (cbuf-undo cbuf) (cbuf-undo cbuf) (cbuf-undo cbuf)
+    (test-equal "back to three marks" "ae\u0301\u0302\u0303b" (cbuf-text-cur cbuf))
+    (test-equal "with the cursor where it was" 2 (cbuf-x-data cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "o\u0300\u0301\u0302\u0303")])
+    (cbuf-end-of-line! cbuf)
+    (for-each (lambda (n) (cbuf-backspace-mark! cbuf)) (iota 4))
+    (test-equal "four marks take four presses" "o" (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "caf\u00e9")])
+    (cbuf-end-of-line! cbuf)
+    (cbuf-backspace-mark! cbuf)
+    (test-equal "a precomposed (NFC) letter goes at once" "caf" (cbuf-text-cur cbuf))))
+
 (test-end "cbuf-basic")
 

@@ -73,6 +73,8 @@
     ;; String operations
     cbuf-insert-string!
     cbuf-swap-mark-lines!
+    cbuf-backspace-mark!
+    cbuf-call-dropping-empty-undo
     cbuf-delete-region!
 
     ;; Mark/selection operations
@@ -325,6 +327,43 @@
         (apply-line-patches! cbuf patches)
         (cbuf-restore-base-state! cbuf base-after)
         (push-undo-record! cbuf undo-record)))))
+
+;;; An edit that turns out to change nothing should leave no undo step:
+;;; undoing it would do nothing, and recording it would have cleared the
+;;; redo history and (for some edits) marked the buffer modified.
+
+(define (same-content? lines-before lines-after)
+  "Do the line lists LINES-BEFORE and LINES-AFTER hold the same text and
+   attributes?  (Lines an edit did not touch are the same objects.)"
+  (and (= (length lines-before) (length lines-after))
+       (every (lambda (a b)
+                (or (eq? a b)
+                    (and (string=? (text-metrics-string a) (text-metrics-string b))
+                         (equal? (text-metrics-sgr-list a) (text-metrics-sgr-list b)))))
+              lines-before lines-after)))
+
+(define (cbuf-call-dropping-empty-undo cbuf thunk)
+  "Call THUNK, which edits CBUF, and return its value.  If THUNK records
+   exactly one undo step but leaves the buffer's content (its lines,
+   final newline and line ending) as it was, the step is dropped, and
+   the redo history and modified flag are put back as they were."
+  (let ([undo-before (cbuf-undo-list cbuf)]
+        [redo-before (cbuf-redo-list cbuf)]
+        [modified-before (cbuf-modified? cbuf)]
+        [lines-before (cbuf-text-metrics cbuf)]
+        [final-newline-before (cbuf-final-newline? cbuf)]
+        [line-ending-before (cbuf-line-ending cbuf)])
+    (let ([result (thunk)]
+          [undo-after (cbuf-undo-list cbuf)])
+      (when (and (pair? undo-after)
+                 (eq? (cdr undo-after) undo-before)
+                 (equal? (cbuf-final-newline? cbuf) final-newline-before)
+                 (equal? (cbuf-line-ending cbuf) line-ending-before)
+                 (same-content? lines-before (cbuf-text-metrics cbuf)))
+        (set-cbuf-undo-list! cbuf undo-before)
+        (set-cbuf-redo-list! cbuf redo-before)
+        (set-cbuf-modified?! cbuf modified-before))
+      result)))
 
 (define (cbuf-can-redo? cbuf)
   "Return #t if there are undone operations that can be redone"
@@ -941,6 +980,26 @@
           (let ([line (cbuf-line-cur cbuf)])
             (shift-mark-for-deletion! cbuf line (cbuf-x-data cbuf) line x-data))
           (set-cbuf-modified?! cbuf #t))))))
+
+(define* (cbuf-backspace-mark! cbuf #:key (undo? #t))
+  "If the character before the cursor carries combining marks, delete
+   the last of them; the cursor stays where it is, after the character.
+   Otherwise delete the character, as cbuf-backspace! does.  So a
+   decomposed (NFD) letter loses its accents one at a time, and then
+   itself."
+  (unless (cbuf-beginning-of-line? cbuf)
+    (let* ([x-data (cbuf-x-data cbuf)]
+           [bounds (cbuf-find-grapheme-cluster-bounds cbuf (- x-data 1))]
+           [start-index (car bounds)]
+           [end-index (cadr bounds)])
+      (if (> (- end-index start-index) 1)
+          (begin
+            (when undo? (cbuf-save-undo! cbuf 'backspace (- x-data 1)))
+            (cbuf-update-metrics-cur! cbuf (text-metrics-delete-range (cbuf-metrics-cur cbuf)
+                                                                      (- end-index 1) end-index))
+            (cbuf-set-x! cbuf x-data 'data)
+            (set-cbuf-modified?! cbuf #t))
+          (cbuf-backspace! cbuf #:undo? undo?)))))
 
 ;;; =================================================================
 ;;; LINE OPERATIONS
@@ -1562,9 +1621,12 @@
   ;; Save undo state
   (when undo? (cbuf-save-undo! cbuf 'clear-buffer))  ; Loading is like clearing + inserting
 
-  ;; Detect line ending and final newline status
-  (let* ([detected-ending (string-detect-line-ending str)]
-         [split-result (string-split-lines-with-final-newline-info str)]
+  ;; Detect line ending and final newline status.  Lines are split at
+  ;; one separator only, the one saving joins them with, so that the
+  ;; text saved unchanged is the text loaded: other line-ending
+  ;; characters (a CR in an LF file, U+2028, U+2029) stay in their lines.
+  (let* ([detected-ending (string-file-line-separator str)]
+         [split-result (string-split-lines-at str detected-ending)]
          [lines (car split-result)]
          [has-final-newline? (cdr split-result)])
 

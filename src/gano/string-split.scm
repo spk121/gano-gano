@@ -22,6 +22,8 @@
     ;; Line ending utilities
     string-split-lines
     string-split-lines-with-final-newline-info
+    string-file-line-separator
+    string-split-lines-at
     string-normalize-line-endings
     
     ;; Helper functions
@@ -121,6 +123,35 @@
       (if ends-with-newline?
           (cons (drop-right lines 1) #t)
           (cons lines #f)))]))
+
+(define (string-file-line-separator str)
+  "The one line separator that text read from a file is split at, so
+   that joining its lines with it gives back the same text: \"\\r\\n\" if
+   every LF follows a CR, \"\\r\" if there are CRs but no LFs, else
+   \"\\n\".  Other line-ending characters (a CR in an LF file, U+2028,
+   U+2029) belong to the lines they are in."
+  (let ([len (string-length str)])
+    (let loop ([i 0] [lf? #f] [cr? #f] [lone-lf? #f])
+      (if (= i len)
+          (cond [(and lf? (not lone-lf?)) "\r\n"]
+                [(and cr? (not lf?)) "\r"]
+                [else "\n"])
+          (let ([ch (string-ref str i)])
+            (cond
+             [(char=? ch #\newline)
+              (loop (+ i 1) #t cr?
+                    (or lone-lf? (= i 0) (not (char=? (string-ref str (- i 1)) #\return))))]
+             [(char=? ch #\return) (loop (+ i 1) lf? #t lone-lf?)]
+             [else (loop (+ i 1) lf? cr? lone-lf?)]))))))
+
+(define (string-split-lines-at str separator)
+  "Split STR into lines at SEPARATOR (a non-empty string) and nowhere
+   else.  Returns (lines . ends-with-separator?), without the empty line
+   that follows a trailing separator; the empty string gives
+   ((\"\") . #f)."
+  (let* ([parts (string-split-on-string str separator)]
+         [final? (and (pair? (cdr parts)) (string-null? (last parts)))])
+    (cons (if final? (drop-right parts 1) parts) final?)))
 
 (define (string-normalize-line-endings str target-ending)
   "Convert all line endings in string to TARGET-ENDING (any string, e.g.

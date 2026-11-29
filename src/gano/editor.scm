@@ -24,7 +24,11 @@
 ;;; standard commands of the same names: saving and exiting; versions
 ;;; of search, go to line, cut, paste, undo and redo that know about the
 ;;; editor's state; the prompt keys (accept, cancel, ...); and A-x, which
-;;; runs any main-mode command by name.  A command that needs input from
+;;; runs any main-mode command by name.  While editing, ^K is an
+;;; introducer: the letter after it picks the command ("^K n" in the
+;;; table) or a group of them, and then a second letter picks one of
+;;; the group ("^K s a"); ^G, Space or Enter after ^K cancels it.
+;;; A command that needs input from
 ;;; the user gets it through prompts in the status line before it runs.
 ;;; Printable characters and Tab that no command is bound to are typed
 ;;; directly, into the text or into the open prompt.
@@ -115,7 +119,7 @@
   (%make-editor-state cbuf frame filename width height quit? status-message
                       prompt typing-run saved-undo-top last-command
                       clipboard last-search base-mode help bad-utf-8-file
-                      emergency-file)
+                      emergency-file introduced?)
   editor-state?
   (cbuf editor-cbuf set-editor-cbuf!)
   (frame editor-frame set-editor-frame!)
@@ -146,7 +150,10 @@
   (bad-utf-8-file editor-bad-utf-8-file set-editor-bad-utf-8-file!)
   ;; Where emergency-save! put the unsaved changes: a file name, 'failed
   ;; if it could not write them, or #f if it has not been called for
-  (emergency-file editor-emergency-file set-editor-emergency-file!))
+  (emergency-file editor-emergency-file set-editor-emergency-file!)
+  ;; What has been typed of a ^K shortcut ("^K", or "^K s" for a
+  ;; group), so that the next key continues it; or #f
+  (introduced? editor-introduced? set-editor-introduced?!))
 
 (define (text-area-height height)
   (max 1 (- height reserved-rows)))
@@ -159,7 +166,7 @@
                                    (make-frame width (text-area-height height))
                                    filename width height #f ""
                                    #f #f (undo-top cbuf) #f "" "" MMAIN #f
-                                   (and (not valid-utf-8?) filename) #f)])
+                                   (and (not valid-utf-8?) filename) #f #f)])
     (set-cbuf-form-size! cbuf (text-area-height height))   ; page size
     state))
 
@@ -241,13 +248,59 @@
   "The cbuf read-buffer returns for FILENAME"
   (let-values ([(cbuf valid?) (read-buffer filename)]) cbuf))
 
+(define (current-umask)
+  (let ([mask (umask 0)]) (umask mask) mask))
+
+(define (write-file-safely filename write!)
+  "Write FILENAME (UTF-8) by calling WRITE! with a port, so that a failure
+   part way (a full disk, say) cannot leave it half written.  The text
+   goes to a temporary file in the same directory, which is flushed to
+   the disk and then renamed over FILENAME, taking its permissions (and,
+   for root, its owner); a new file gets the permissions the umask
+   allows.  If anything fails before the rename, FILENAME is untouched
+   and the temporary file is removed.
+
+   Renaming would break a symbolic link or a hard link, and change the
+   owner of someone else's file, so those (and a file in a directory we
+   cannot create files in) are written in place, as before."
+  (let* ([info (false-if-exception (lstat filename))]
+         [replace? (or (not info)
+                       (and (eq? (stat:type info) 'regular)
+                            (= (stat:nlink info) 1)
+                            (or (zero? (getuid)) (= (stat:uid info) (getuid)))))]
+         [temp (and replace?
+                    (false-if-exception
+                     (mkstemp (string-append (dirname filename) "/." (basename filename)
+                                             ".gano-XXXXXX"))))])
+    (if temp
+        (let ([temp-name (port-filename temp)])
+          (catch #t
+            (lambda ()
+              (set-port-encoding! temp "UTF-8")
+              (write! temp)
+              (force-output temp)
+              (fsync temp)
+              (if info
+                  (begin
+                    (chmod temp (stat:perms info))
+                    (when (zero? (getuid))
+                      (chown temp (stat:uid info) (stat:gid info))))
+                  (chmod temp (logand #o666 (lognot (current-umask)))))
+              (close-port temp)
+              (rename-file temp-name filename))
+            (lambda args
+              (false-if-exception (close-port temp))
+              (false-if-exception (delete-file temp-name))
+              (apply throw args))))
+        (call-with-output-file filename
+          (lambda (port) (write! port) (force-output port) (fsync port))
+          #:encoding "UTF-8"))))
+
 (define (save-buffer state)
   "Write the buffer to the editor's file and report it in the status line."
   (let ([filename (editor-filename state)]
         [cbuf (editor-cbuf state)])
-    (call-with-output-file filename
-      (lambda (port) (put-string port (cbuf->text cbuf)))
-      #:encoding "UTF-8")
+    (write-file-safely filename (lambda (port) (put-string port (cbuf->text cbuf))))
     (set-cbuf-modified?! cbuf #f)
     (set-editor-saved-undo-top! state (undo-top cbuf))
     (when (equal? filename (editor-bad-utf-8-file state))
@@ -761,7 +814,8 @@
      (append
       (list "gano help"
             ""
-            "^ means Ctrl and A- means Alt.  A-x runs any command by name, and"
+            "^ means Ctrl and A- means Alt; ^K s a means ^K, then s, then a (^G,"
+            "Space or Enter after ^K cancels it).  A-x runs any command by name, and"
             "Tab completes the name.  Close this help with ^G, ^X or q."
             ""
             "Editing"
@@ -882,14 +936,20 @@
     (editor-command "search"    "Search forward for text, wrapping" cmd-search "^W" "F6")
     (editor-command "search-back" "Search backward for text, wrapping"
                     (lambda (state) (cmd-search state #t)) "A-q")
-    (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g")
-    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "^K")
+    (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g" "^K g l")
+    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9")
     (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
     (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
     (editor-command "undo"      "Undo the last change" cmd-undo "A-u")
     (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e")
     (jump-command "first-line" cbuf-beginning-of-buffer!)
     (jump-command "last-line" cbuf-end-of-buffer!))))
+
+;; ^K is the introducer while editing, so nothing can be bound to it
+;; alone there (it would never run).
+(when (command-table-key-ref editor-commands MMAIN introducer)
+  (error "^K is the introducer, but a main-mode command is bound to it"
+         (command-name (command-table-key-ref editor-commands MMAIN introducer))))
 
 (define (command-context state)
   "What commands act on: the help text while it is shown, else the buffer"
@@ -994,26 +1054,56 @@
       (prompt-type! state (or (key-char key) #\tab))]
      [else #f])))                       ; ignore anything else
 
+(define (run-key-command! state command)
+  "Run COMMAND, which a key (or ^K and a key) is bound to"
+  (let ([name (command-name command)])
+    (unless (screen-only? name)
+      (set-editor-typing-run! state #f))
+    (execute-command! state command)
+    ;; Running a command by name counts as running that command
+    (unless (or (equal? name "command") (screen-only? name))
+      (set-editor-last-command! state name))))
+
+(define (handle-introduced-key state key prefix)
+  "The key typed after PREFIX (^K, or ^K and a group letter): a letter
+   naming a group waits for one more, a letter with a command runs it;
+   ^G, Space or Enter cancels"
+  (let ([name (introduced-binding-name key prefix)]
+        [mode (editor-mode state)])
+    (cond
+     [(or (key-is? key "^G") (key-is? key "space") (key-is? key "enter"))
+      (set-editor-status-message! state "")]
+     [(and name (command-table-group? editor-commands mode name))
+      (set-editor-introduced?! state name)
+      (message! state "~a" name)]
+     [(command-table-key-ref editor-commands mode key prefix)
+      => (lambda (command) (run-key-command! state command))]
+     [else
+      (set-editor-typing-run! state #f)
+      (message! state "Unknown key: ~a ~a" prefix (key->string key))
+      (set-editor-last-command! state #f)])))
+
 (define (handle-key state key)
   "Update STATE in response to KEY.  Returns STATE."
   (cond
    [(eq? (key-symbol key) 'eof)           ; input closed: nothing more to do
+    (set-editor-introduced?! state #f)
     (when (editor-prompt state) (cancel-prompt! state))
     (emergency-save! state)               ; keep the unsaved changes
     (cmd-force-quit state)]
    [(editor-prompt state)
     (handle-prompt-key state key)]
+   [(editor-introduced? state)
+    => (lambda (prefix)
+         (set-editor-introduced?! state #f)
+         (handle-introduced-key state key prefix))]
+   [(and (eq? (editor-mode state) MMAIN) (key-is? key introducer))
+    (set-editor-introduced?! state introducer)
+    (message! state "~a" introducer)]
    ;; A key bound to a command runs it, even one that would type a
    ;; character, so that every shortcut the help lists works.
    [(command-table-key-ref editor-commands (editor-mode state) key)
-    => (lambda (command)
-         (let ([name (command-name command)])
-           (unless (screen-only? name)
-             (set-editor-typing-run! state #f))
-           (execute-command! state command)
-           ;; Running a command by name counts as running that command
-           (unless (or (equal? name "command") (screen-only? name))
-             (set-editor-last-command! state name))))]
+    => (lambda (command) (run-key-command! state command))]
    [(and (eq? (editor-mode state) MMAIN)
          (or (insertable-char? key) (key-is? key "tab")))
     (cmd-insert-char state (or (key-char key) #\tab))
@@ -1040,11 +1130,17 @@
               str))
 
 (define (fit str width)
-  "Pad or truncate STR to exactly WIDTH characters."
+  "Pad or truncate STR to take exactly WIDTH screen cells (a wide
+   character takes two, a combining mark none; one that would cross the
+   edge is left out and its cell padded)."
   (let ([len (string-length str)])
-    (if (>= len width)
-        (substring str 0 width)
-        (string-append str (make-string (- width len) #\space)))))
+    (let loop ([i 0] [cells 0])
+      (if (= i len)
+          (string-append str (make-string (- width cells) #\space))
+          (let ([w (string-cells (string (string-ref str i)))])
+            (if (> (+ cells w) width)
+                (string-append (substring str 0 i) (make-string (- width cells) #\space))
+                (loop (+ i 1) (+ cells w))))))))
 
 (define (status-line state)
   (let* ([cbuf (editor-cbuf state)]
@@ -1058,7 +1154,8 @@
          [msg (editor-status-message state)]
          [middle (if (string-null? msg) "" (string-append "  [ " msg " ]"))]
          [left+middle (string-append left middle)]
-         [gap (- width (string-length left+middle) (string-length right))])
+         ;; measured in screen cells: a wide character takes two
+         [gap (- width (string-cells left+middle) (string-cells right))])
     (if (>= gap 1)
         (string-append left+middle (make-string gap #\space) right)
         (fit left+middle width))))
