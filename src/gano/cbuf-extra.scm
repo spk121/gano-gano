@@ -559,7 +559,8 @@
                [new-metrics-list (list-update 
                                   (list-update metrics-list prev-line current-metrics)
                                   current-line prev-metrics)])
-          (set-cbuf-text-metrics! cbuf new-metrics-list))
+          (set-cbuf-text-metrics! cbuf new-metrics-list)
+          (cbuf-swap-mark-lines! cbuf prev-line current-line))
         
         ;; Move cursor up with the line content
         (cbuf-set-y! cbuf prev-line)
@@ -587,7 +588,8 @@
                [new-metrics-list (list-update 
                                   (list-update metrics-list current-line next-metrics)
                                   next-line current-metrics)])
-          (set-cbuf-text-metrics! cbuf new-metrics-list))
+          (set-cbuf-text-metrics! cbuf new-metrics-list)
+          (cbuf-swap-mark-lines! cbuf current-line next-line))
         
         ;; Move cursor down with the line content
         (cbuf-set-y! cbuf next-line)
@@ -718,8 +720,10 @@
 
 (define (convert-lines! cbuf start-line end-line convert undo?)
   "Replace each line from START-LINE to END-LINE with (CONVERT text sgr-list),
-   which returns (new-text . new-sgr-list).  Undo covers only the span of
-   lines that actually change.  The cursor keeps its line and column."
+   which returns (new-text . new-sgr-list), a change that keeps each
+   character in its column.  Undo covers only the span of lines that
+   actually change.  The cursor keeps its line and position; the mark
+   keeps its column, so it stays on its text."
   (let* ([new-lines
           (map (lambda (line)
                  (let* ([m (line-metrics cbuf line)]
@@ -736,6 +740,14 @@
       (let ([original-line (cbuf-line-cur cbuf)]
             [original-x (cbuf-x-data cbuf)])
         (cbuf-save-line-range-undo! cbuf (first changed) (last changed) undo?)
+        (when (and (cbuf-mark-set? cbuf) (memv (cbuf-mark-line cbuf) changed))
+          (let* ([line (cbuf-mark-line cbuf)]
+                 [column (text-metrics-x-data->x-cell (line-metrics cbuf line)
+                                                     (cbuf-mark-x-data cbuf))]
+                 [new-metrics (list-ref new-lines (- line start-line))])
+            (set-cbuf-mark-x-data! cbuf
+                                   (or (and column (text-metrics-x-cell->x-data new-metrics column))
+                                       (text-metrics-string-base-length new-metrics)))))
         (for-each (lambda (line m) (cbuf-restore-line-metrics! cbuf line m))
                   (iota (length new-lines) start-line) new-lines)
         (set-cbuf-modified?! cbuf #t)
@@ -1157,20 +1169,21 @@
 ;;; LINE FORMATTING (Needs undo support)
 ;;; =================================================================
 
-(define* (cbuf-center-line! cbuf #:key (undo? #t))
+(define* (cbuf-center-line! cbuf #:key (undo? #t) (home #f) (limit #f))
   "Center the current line between home and limit positions with undo support.
-   Only works if home and limit are presentation positions (not data).
-   Strips leading and trailing whitespace, then centers the content."
+   Strips leading and trailing whitespace, then centers the content.
+   The columns are HOME and LIMIT if given, else the buffer's home and
+   limit positions, which must then be presentation positions (not data)."
   
-  ;; First verify that we can center (presentation mode required)
-  (unless (eq? (cbuf-limit-type cbuf) 'presentation)
+  ;; First verify that we can center (columns given, or presentation mode)
+  (unless (or (and home limit) (eq? (cbuf-limit-type cbuf) 'presentation))
     (error "cbuf-center-line!: requires presentation-mode positioning (home/limit must be presentation positions)"))
   (cbuf-save-line-range-undo! cbuf (cbuf-line-cur cbuf) (cbuf-line-cur cbuf) undo?)
   
   ;; LIMIT-POS is the last usable column, so the line has
   ;; LIMIT-POS - HOME-POS + 1 columns.
-  (let* ([home-pos (cbuf-home-pos cbuf)]
-         [limit-pos (cbuf-limit-pos cbuf)]
+  (let* ([home-pos (or home (cbuf-home-pos cbuf))]
+         [limit-pos (or limit (cbuf-limit-pos cbuf))]
          [available-width (+ 1 (- limit-pos home-pos))]
          [current-text (cbuf-text-cur cbuf)]
          [current-sgr-list (cbuf-sgr-list-cur cbuf)])

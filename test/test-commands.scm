@@ -65,7 +65,13 @@
   (test-error "choice without choices" #t (make-command-input 'choice "Pick"))
   (test-error "choices not strings" #t (make-command-input 'choice "Pick" #:choices '(a)))
   (test-error "choices on a non-choice" #t
-              (make-command-input 'string "Pick" #:choices '("a"))))
+              (make-command-input 'string "Pick" #:choices '("a")))
+  (test-assert "an empty answer cancels by default"
+               (not (command-input-empty-ok? (make-command-input 'string "S"))))
+  (test-assert "a string input can take an empty answer"
+               (command-input-empty-ok? (make-command-input 'string "S" #:empty-ok? #t)))
+  (test-error "only a string input can be empty" #t
+              (make-command-input 'integer "N" #:empty-ok? #t)))
 
 ;;; ---------------------------------------------------------------
 (test-group "make-command"
@@ -270,9 +276,13 @@
               ("^A" "line-start") ("^E" "line-end") ("^Y" "page-up") ("^V" "page-down")
               ("up" "prev-line") ("down" "next-line") ("left" "back") ("right" "forward")
               ("pageup" "page-up") ("pagedown" "page-down") ("home" "home") ("end" "line-end")
-              ("backspace" "backspace") ("delete" "delete") ("enter" "newline") ("tab" "tab")
+              ("backspace" "backspace") ("delete" "delete") ("enter" "newline")
               ("A-\\" "first-line") ("A-/" "last-line") ("^^" "set-mark") ("A-6" "copy")
               ("A-down" "scroll-up") ("A-up" "scroll-down") ("^L" "redraw")))
+  (test-assert "Tab runs no command: it types a tab"
+               (not (command-table-key-ref standard-commands MMAIN "tab")))
+  (test-assert "the tab command is run by name"
+               (command-extended-only? (command-table-ref standard-commands "tab") MMAIN))
   (for-each (lambda (mode)
               (test-equal (format #f "^L redraws in ~a mode" mode) "redraw"
                           (command-name (command-table-key-ref standard-commands mode "^L"))))
@@ -298,6 +308,11 @@
     (test-equal "final-nl offers the policies" '("always-add" "never-add" "preserve")
                 (command-input-choices (car (command-inputs (std "final-nl")))))
     (test-assert "motion needs nothing" (not (command-needs-input? (std "forward"))))
+    (let ([empty-ok (lambda (name) (map command-input-empty-ok? (command-inputs (std name))))])
+      (test-equal "a replacement may be empty, the search may not" '(#f #t) (empty-ok "replace"))
+      (test-equal "replace-sel too" '(#f #t) (empty-ok "replace-sel"))
+      (test-equal "replace-all too" '(#f #t #f) (empty-ok "replace-all"))
+      (test-equal "a search may not be empty" '(#f) (empty-ok "search")))
     (let ([modes (lambda (name) (map command-input-mode (command-inputs (std name))))])
       (test-equal "search asks in search mode" (list MSEARCH) (modes "search"))
       (test-equal "replace asks in the replace modes" (list MREPLACE MREPLACEWITH) (modes "replace"))
@@ -506,7 +521,11 @@
     (set-cbuf-limit-type! b 'presentation)
     (set-cbuf-home-pos! b 0)
     (set-cbuf-limit-pos! b 10)
-    (run "center" b)             (test-equal "center" "    hi" (text-of b))))
+    (run "center" b)             (test-equal "center" "    hi" (text-of b)))
+  (let ([b (buf "  hi  ")])
+    (run "center" b)
+    (test-equal "center in a new buffer: between columns 0 and 79"
+                (string-append (make-string 39 #\space) "hi") (text-of b))))
 
 (test-group "standard commands: indentation, comments and case"
   (let ([b (buf "x\ny")])

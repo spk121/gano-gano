@@ -129,6 +129,7 @@
             screen-cursor-visible?
             screen-set-cursor!
             screen-put-string!
+            string-cells
             screen-row-string
             screen-cell-sgr
             screen-equal?
@@ -281,6 +282,14 @@
 (define (char-control? ch)
   (let ([n (char->integer ch)])
     (or (< n 32) (= n 127) (<= #x80 n #x9f))))
+
+(define* (string-cells str #:optional (cjk? #f))
+  "The cells STR takes when screen-put-string! puts it on a screen:
+   double-width characters take two, zero-width ones (combining marks)
+   none, and control characters, shown as ?, one."
+  (string-fold (lambda (ch n)
+                 (+ n (if (char-control? ch) 1 (char-cells ch cjk?))))
+               0 str))
 
 (define (text-cells text cjk?)
   (char-cells (if (char? text) text (string-ref text 0)) cjk?))

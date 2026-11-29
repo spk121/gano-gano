@@ -72,6 +72,7 @@
 
     ;; String operations
     cbuf-insert-string!
+    cbuf-swap-mark-lines!
     cbuf-delete-region!
 
     ;; Mark/selection operations
@@ -812,6 +813,55 @@
   (cbuf-set-x! cbuf (cbuf-x-goal cbuf) 'cell))
 
 ;;; =================================================================
+;;; KEEPING THE MARK ON ITS TEXT
+;;; =================================================================
+;;; An edit before the mark moves the text the mark is on, so the mark
+;;; moves with it and the selection keeps the same text (as in nano).
+
+(define (position<? line-a x-a line-b x-b)
+  (or (< line-a line-b) (and (= line-a line-b) (< x-a x-b))))
+
+(define (shift-mark-for-insertion! cbuf line x end-line end-x)
+  "Text was inserted at LINE, X and ends at END-LINE, END-X.  A mark
+   after LINE, X moves with the text after it; a mark at LINE, X stays,
+   so text typed there is selected."
+  (when (cbuf-mark-set? cbuf)
+    (let ([mark-line (cbuf-mark-line cbuf)]
+          [mark-x (cbuf-mark-x-data cbuf)])
+      (cond
+       [(and (= mark-line line) (> mark-x x))
+        (set-cbuf-mark-line! cbuf end-line)
+        (set-cbuf-mark-x-data! cbuf (+ end-x (- mark-x x)))]
+       [(> mark-line line)
+        (set-cbuf-mark-line! cbuf (+ mark-line (- end-line line)))]))))
+
+(define (shift-mark-for-deletion! cbuf start-line start-x end-line end-x)
+  "The text from START-LINE, START-X up to END-LINE, END-X was deleted.
+   A mark in it goes to where it was; a mark after it moves back with
+   the text after it."
+  (when (cbuf-mark-set? cbuf)
+    (let ([mark-line (cbuf-mark-line cbuf)]
+          [mark-x (cbuf-mark-x-data cbuf)])
+      (cond
+       [(position<? mark-line mark-x start-line start-x)]           ; before it
+       [(not (position<? end-line end-x mark-line mark-x))         ; in it
+        (set-cbuf-mark-line! cbuf start-line)
+        (set-cbuf-mark-x-data! cbuf start-x)]
+       [(= mark-line end-line)
+        (set-cbuf-mark-line! cbuf start-line)
+        (set-cbuf-mark-x-data! cbuf (+ start-x (- mark-x end-x)))]
+       [else
+        (set-cbuf-mark-line! cbuf (- mark-line (- end-line start-line)))]))))
+
+(define (cbuf-swap-mark-lines! cbuf a b)
+  "Lines A and B have changed places: a mark on one of them goes with
+   its line to the other"
+  (when (cbuf-mark-set? cbuf)
+    (cond
+     [(= (cbuf-mark-line cbuf) a) (set-cbuf-mark-line! cbuf b)]
+     [(= (cbuf-mark-line cbuf) b) (set-cbuf-mark-line! cbuf a)])))
+
+;;; =================================================================
 ;;; CHARACTER OPERATIONS
 ;;; =================================================================
 
@@ -842,6 +892,8 @@
       
       (cbuf-update-metrics-cur! cbuf new-metrics)
       (cbuf-set-x! cbuf (+ x-data 1) 'data)
+      (shift-mark-for-insertion! cbuf (cbuf-line-cur cbuf) x-data
+                                 (cbuf-line-cur cbuf) (cbuf-x-data cbuf))
       (set-cbuf-modified?! cbuf #t))))
 
 (define* (cbuf-delete-char! cbuf #:key (undo? #t))
@@ -857,10 +909,14 @@
         ;; Save undo state
         (when undo? (cbuf-save-undo! cbuf 'delete-char x-data))
 
-        (let ([new-metrics (text-metrics-delete-range (cbuf-metrics-cur cbuf) 
+        (let ([old-length (cbuf-text-cur-base-length cbuf)]
+              [new-metrics (text-metrics-delete-range (cbuf-metrics-cur cbuf)
                                                      start-index end-index)])
           (cbuf-update-metrics-cur! cbuf new-metrics)
           (cbuf-set-x! cbuf x-data 'data)
+          (let ([line (cbuf-line-cur cbuf)])
+            (shift-mark-for-deletion! cbuf line x-data line
+                                      (+ x-data (- old-length (cbuf-text-cur-base-length cbuf)))))
           (set-cbuf-modified?! cbuf #t))))))
 
 (define* (cbuf-backspace! cbuf #:key (undo? #t))
@@ -882,6 +938,8 @@
                                                       start-index end-index)])
           (cbuf-update-metrics-cur! cbuf new-metrics)
           (cbuf-set-x! cbuf prev-x-data 'data)
+          (let ([line (cbuf-line-cur cbuf)])
+            (shift-mark-for-deletion! cbuf line (cbuf-x-data cbuf) line x-data))
           (set-cbuf-modified?! cbuf #t))))))
 
 ;;; =================================================================
@@ -923,6 +981,7 @@
       ;; Move cursor to beginning of new line
       (cbuf-set-y! cbuf (+ current-line 1))
       (cbuf-set-x! cbuf 0 'data)
+      (shift-mark-for-insertion! cbuf current-line x-data (+ current-line 1) 0)
       
       ;; Mark as modified
       (set-cbuf-modified?! cbuf #t))))
@@ -935,6 +994,16 @@
 
       ;; Save undo state
       (when undo? (cbuf-save-undo! cbuf 'delete-line))
+
+      ;; The text removed runs to the start of the next line, or on the
+      ;; last line from the end of the one before: the mark moves as for
+      ;; deleting that
+      (if (< current-line (- (cbuf-line-count cbuf) 1))
+          (shift-mark-for-deletion! cbuf current-line 0 (+ current-line 1) 0)
+          (shift-mark-for-deletion! cbuf (- current-line 1)
+                                    (text-metrics-string-base-length
+                                     (list-ref (cbuf-text-metrics cbuf) (- current-line 1)))
+                                    current-line (cbuf-text-cur-base-length cbuf)))
 
       ;; Remove the line
       (let* ([metrics-list (cbuf-text-metrics cbuf)]
@@ -968,6 +1037,10 @@
              [joined-metrics (compute-text-metrics-with-sgr joined-text joined-sgr
                                                            (cbuf-tab-size cbuf)
                                                            #:cjk? (cbuf-cjk? cbuf))])
+
+        ;; The mark moves with the next line's text
+        (shift-mark-for-deletion! cbuf current-line (cbuf-text-cur-base-length cbuf)
+                                  (+ current-line 1) 0)
 
         ;; Update current line with joined content
         (cbuf-update-metrics-cur! cbuf joined-metrics)
@@ -1033,6 +1106,12 @@
 (define* (cbuf-insert-string! cbuf str #:key (undo? #t))
   "Insert a string at the current position with undo support.
    With #:undo? #f no undo is recorded: the caller records it."
+  (let ([line (cbuf-line-cur cbuf)]
+        [x (cbuf-x-data cbuf)])
+    (insert-string! cbuf str undo?)
+    (shift-mark-for-insertion! cbuf line x (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+
+(define (insert-string! cbuf str undo?)
   ;; Validate the string first
   (cbuf-validate-string-insertion cbuf str (cbuf-x-data cbuf))
 
@@ -1210,6 +1289,7 @@
              ;; Update the line
              (cbuf-restore-line-metrics! cbuf start-line new-metrics)
              (set-cbuf-modified?! cbuf #t)
+             (shift-mark-for-deletion! cbuf start-line start-x-data end-line end-x-data)
              
              ;; Position cursor at start of deletion
              (cbuf-set-y! cbuf start-line)
@@ -1217,7 +1297,8 @@
     
     ;; Multi-line deletion
     [else
-     (cbuf-delete-multiline-region-internal! cbuf start-line start-x-data end-line end-x-data)]))
+     (cbuf-delete-multiline-region-internal! cbuf start-line start-x-data end-line end-x-data)
+     (shift-mark-for-deletion! cbuf start-line start-x-data end-line end-x-data)]))
 
 (define (cbuf-delete-multiline-region-internal! cbuf start-line start-x-data end-line end-x-data)
   "Internal helper for multi-line region deletion (no additional undo save)"
@@ -1501,8 +1582,9 @@
     (unless (eq? (cbuf-final-newline-policy cbuf) 'preserve)
       (cbuf-normalize-final-newline! cbuf))
 
-    ;; Reset cursor to beginning
+    ;; Reset cursor to beginning; the old selection was of the old text
     (cbuf-beginning-of-buffer! cbuf)
+    (cbuf-clear-mark! cbuf)
     (set-cbuf-modified?! cbuf #f)))  ; Loading resets modified flag
 
 (define (cbuf-save-to-string cbuf)

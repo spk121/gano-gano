@@ -477,7 +477,10 @@
   (let ([b (buf "   ")])
     (presentation! b)
     (cbuf-center-line! b)
-    (test-equal "blank line is emptied" "" (cbuf-text-cur b))))
+    (test-equal "blank line is emptied" "" (cbuf-text-cur b)))
+  (let ([b (buf "  hello  ")])
+    (cbuf-center-line! b #:home 0 #:limit 20)
+    (test-equal "given columns, data positioning is fine" "        hello" (cbuf-text-cur b))))
 
 (test-group "column, word, sentence and paragraph movement"
   (let ([b (buf "a日b")])
@@ -537,3 +540,55 @@
     (test-equal "sentence" "Two three." (cbuf-get-region-text b))))
 
 (test-end "cbuf-extra-strict")
+
+;;; =================================================================
+;;; THE MARK STAYS ON ITS TEXT
+;;; =================================================================
+
+(test-begin "cbuf-extra-mark")
+
+(define (marked text line x mark-line mark-x)
+  "A cbuf holding TEXT with the cursor at LINE, X and the mark at
+   MARK-LINE, MARK-X"
+  (let ([cbuf (make-cbuf #:initial-text text)])
+    (cbuf-set-y! cbuf mark-line)
+    (cbuf-set-x! cbuf mark-x 'data)
+    (cbuf-set-mark! cbuf)
+    (cbuf-set-y! cbuf line)
+    (cbuf-set-x! cbuf x 'data)
+    cbuf))
+
+(define (mark-of cbuf) (list (cbuf-mark-line cbuf) (cbuf-mark-x-data cbuf)))
+
+(test-group "swapping lines takes the mark with its line"
+  (let ([cbuf (marked "aa\nbbb\ncccc" 2 0 2 3)])
+    (cbuf-swap-current-and-previous-line! cbuf)
+    (test-equal "swap with the previous line" '(1 3) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 2 0 1 2)])
+    (cbuf-swap-current-and-previous-line! cbuf)
+    (test-equal "the previous line's mark goes down" '(2 2) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 0 0 0 2)])
+    (cbuf-swap-current-and-following-line! cbuf)
+    (test-equal "swap with the following line" '(1 2) (mark-of cbuf)))
+  (let ([cbuf (marked "aa\nbbb\ncccc" 0 0 1 3)])
+    (cbuf-swap-current-and-following-line! cbuf)
+    (test-equal "which takes its mark up" '(0 3) (mark-of cbuf))))
+
+(test-group "tabifying keeps the mark on its text"
+  (let ([cbuf (marked "        abc\nx" 1 0 0 9)])
+    (cbuf-tabify-buffer! cbuf)
+    (test-equal "tabify" '(0 2) (mark-of cbuf))
+    (test-equal "still before the b" "bc" (substring (car (cbuf-text cbuf)) (cbuf-mark-x-data cbuf))))
+  (let ([cbuf (marked "\tabc\nx" 1 0 0 2)])
+    (cbuf-untabify-buffer! cbuf)
+    (test-equal "untabify" '(0 9) (mark-of cbuf))
+    (test-equal "still before the b" "bc" (substring (car (cbuf-text cbuf)) (cbuf-mark-x-data cbuf))))
+  (let ([cbuf (marked "        abc\nx" 1 0 0 3)])
+    (cbuf-tabify-buffer! cbuf)
+    (test-equal "a mark among spaces that become a tab goes before the tab" '(0 0)
+                (mark-of cbuf)))
+  (let ([cbuf (marked "ab\n        abc" 1 0 0 1)])
+    (cbuf-tabify-buffer! cbuf)
+    (test-equal "a mark on a line that does not change stays" '(0 1) (mark-of cbuf))))
+
+(test-end "cbuf-extra-mark")

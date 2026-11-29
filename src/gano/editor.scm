@@ -26,8 +26,8 @@
 ;;; editor's state; the prompt keys (accept, cancel, ...); and A-x, which
 ;;; runs any main-mode command by name.  A command that needs input from
 ;;; the user gets it through prompts in the status line before it runs.
-;;; Printable characters and Tab are typed directly, into the text or
-;;; into the open prompt.
+;;; Printable characters and Tab that no command is bound to are typed
+;;; directly, into the text or into the open prompt.
 ;;;
 ;;; Undo and redo use the buffer's own undo history (cbuf-undo,
 ;;; cbuf-redo!).  Typing is undone a word at a time: the first character
@@ -73,6 +73,8 @@
             load-buffer
             read-buffer
             editor-bad-utf-8-file
+            editor-emergency-file
+            emergency-save!
             save-buffer
             handle-key
             editor-resize!
@@ -112,7 +114,8 @@
 (define-record-type <editor-state>
   (%make-editor-state cbuf frame filename width height quit? status-message
                       prompt typing-run saved-undo-top last-command
-                      clipboard last-search base-mode help bad-utf-8-file)
+                      clipboard last-search base-mode help bad-utf-8-file
+                      emergency-file)
   editor-state?
   (cbuf editor-cbuf set-editor-cbuf!)
   (frame editor-frame set-editor-frame!)
@@ -140,7 +143,10 @@
   (help editor-help set-editor-help!)
   ;; The name of the file if it was not valid UTF-8 when read (its bad
   ;; bytes became U+FFFD, so saving over it changes them), else #f
-  (bad-utf-8-file editor-bad-utf-8-file set-editor-bad-utf-8-file!))
+  (bad-utf-8-file editor-bad-utf-8-file set-editor-bad-utf-8-file!)
+  ;; Where emergency-save! put the unsaved changes: a file name, 'failed
+  ;; if it could not write them, or #f if it has not been called for
+  (emergency-file editor-emergency-file set-editor-emergency-file!))
 
 (define (text-area-height height)
   (max 1 (- height reserved-rows)))
@@ -153,7 +159,7 @@
                                    (make-frame width (text-area-height height))
                                    filename width height #f ""
                                    #f #f (undo-top cbuf) #f "" "" MMAIN #f
-                                   (and (not valid-utf-8?) filename))])
+                                   (and (not valid-utf-8?) filename) #f)])
     (set-cbuf-form-size! cbuf (text-area-height height))   ; page size
     state))
 
@@ -257,6 +263,33 @@
       (message! state "Error writing ~a: ~a" (editor-filename state)
                 (strerror (system-error-errno (cons key args))))
       #f)))
+
+(define (emergency-save-name filename)
+  "A file name for unsaved changes to FILENAME (#f for a new buffer)
+   that is not taken: FILE.save, else FILE.save.1, FILE.save.2, ..."
+  (let ([base (string-append (or filename "gano") ".save")])
+    (let loop ([n 0])
+      (let ([name (if (zero? n) base (format #f "~a.~d" base n))])
+        (if (file-exists? name) (loop (+ n 1)) name)))))
+
+(define (emergency-save! state)
+  "If the buffer has unsaved changes, write them to a new FILE.save (as
+   nano does) when the editor must stop without asking: its input has
+   closed, it was told to hang up or terminate, or it failed.  Records
+   and returns the file written, 'failed, or #f if nothing needed
+   saving."
+  (let ([result
+         (and (editor-modified? state)
+              (catch #t
+                (lambda ()
+                  (let ([name (emergency-save-name (editor-filename state))])
+                    (call-with-output-file name
+                      (lambda (port) (put-string port (cbuf->text (editor-cbuf state))))
+                      #:encoding "UTF-8")
+                    name))
+                (lambda _ 'failed)))])
+    (set-editor-emergency-file! state result)
+    result))
 
 ;;; =================================================================
 ;;; PROMPTS
@@ -426,6 +459,12 @@
 
 ;; --- Search ---
 
+(define (search-default-label label previous)
+  "LABEL for a prompt, offering the PREVIOUS search text if there is one"
+  (if (string-null? previous)
+      (string-append label ": ")
+      (format #f "~a [~a]: " label previous)))
+
 (define (find-next cbuf pattern)
   "Find PATTERN (ignoring case) after the cursor, wrapping at the end of
    the buffer.  Returns (line index wrapped?) or #f."
@@ -448,12 +487,41 @@
               [hit (list line hit (or (> (+ line0 i) (- n 1)) (= i n)))]
               [else (loop (+ i 1))]))))))
 
-(define (cmd-search state)
+(define (last-match-before text pattern limit)
+  "The index of the last match of PATTERN (ignoring case) in TEXT that
+   starts before LIMIT (#f for no limit), or #f"
+  (let loop ([start 0] [found #f])
+    (let ([hit (and (<= start (string-length text))
+                    (string-contains-ci text pattern start))])
+      (if (and hit (or (not limit) (< hit limit)))
+          (loop (+ hit 1) hit)
+          found))))
+
+(define (find-previous cbuf pattern)
+  "Find PATTERN (ignoring case) before the cursor, wrapping at the start
+   of the buffer.  Returns (line index wrapped?) or #f."
+  (let* ([lines (list->vector (cbuf-text cbuf))]
+         [n (vector-length lines)]
+         [line0 (cbuf-line-cur cbuf)]
+         [index0 (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf))])
+    (let loop ([i 0])
+      (and (<= i n)                     ; n+1 lines: line0 is visited twice
+           (let* ([line (modulo (- line0 i) n)]
+                  [hit (last-match-before (vector-ref lines line) pattern
+                                          (and (= i 0) index0))])
+             (cond
+              ;; on the second visit to line0 only matches from the cursor count
+              [(and hit (= i n) (< hit index0)) #f]
+              [hit (list line hit (or (< (- line0 i) 0) (= i n)))]
+              [else (loop (+ i 1))]))))))
+
+(define* (cmd-search state #:optional (backward? #f))
+  "Ask for text and go to its next match (its previous one if BACKWARD?),
+   ignoring case and wrapping round the buffer.  An empty answer
+   searches again for the previous text."
   (let ([previous (editor-last-search state)])
     (ask-text! state
-               (if (string-null? previous)
-                   "Search: "
-                   (format #f "Search [~a]: " previous))
+               (search-default-label (if backward? "Search backward" "Search") previous)
                ""
                (lambda (state answer)
                  (let ([pattern (if (string-null? answer) previous answer)]
@@ -464,7 +532,7 @@
                          (set-editor-last-search! state pattern)
                          (let ([start (list (cbuf-line-cur cbuf)
                                             (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf)))]
-                               [hit (find-next cbuf pattern)])
+                               [hit ((if backward? find-previous find-next) cbuf pattern)])
                            (cond
                             [(not hit)
                              (message! state "\"~a\" not found" pattern)]
@@ -476,11 +544,6 @@
                #:mode MSEARCH)))
 
 ;; --- Replace ---
-
-(define (search-default-label label previous)
-  (if (string-null? previous)
-      (string-append label ": ")
-      (format #f "~a [~a]: " label previous)))
 
 (define (cmd-replace state)
   "Ask for the text to replace and its replacement, then go through the
@@ -570,13 +633,17 @@
 
 ;; --- Editing ---
 
+(define line-break-chars '(#\newline #\return #\x2028 #\x2029))
+
 (define (cmd-insert-char state char)
   "Insert CHAR.  Continuing a run of typing (no other key since, cursor
    where the run left it) adds to the run's undo step; whitespace ends
-   the run."
+   the run.  A line break (LS and PS can be typed) is its own undo step:
+   the run's step only restores the line the run began on."
   (let* ([cbuf (editor-cbuf state)]
-         [continue? (equal? (editor-typing-run state)
-                            (cons (cbuf-line-cur cbuf) (cbuf-x-data cbuf)))])
+         [continue? (and (not (memv char line-break-chars))
+                         (equal? (editor-typing-run state)
+                                 (cons (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))])
     (cbuf-insert-char! cbuf char #:undo? (not continue?))
     (set-editor-typing-run! state
                             (and (not (char-whitespace? char))
@@ -646,11 +713,14 @@
   (message! state "Unknown key: ~a" (key->string key)))
 
 (define (insertable-char? key)
-  "Does KEY type a character into the text?"
+  "Does KEY type a character into the text?  Control characters do not:
+   C0 and DEL arrive as control keys, and C1 (U+0080 to U+009F) are
+   ignored, as they mean nothing in text and the terminal could act on
+   them."
   (or (key-printable? key)
       ;; characters char-graphic? doesn't cover (combining marks etc.)
       (let ([ch (key-char key)])
-        (and ch (not (key-modifier? key)) (> (char->integer ch) 127)))))
+        (and ch (not (key-modifier? key)) (> (char->integer ch) #x9f)))))
 
 ;; The editor's own commands.  They take their state from the command
 ;; context and ask any questions themselves.
@@ -675,12 +745,18 @@
                  (pad (string-join (command-shortcuts command mode) " ") 16)
                  (command-help command)))
 
+(define (prompt-shortcut-mode command)
+  "The first prompt mode in which COMMAND has a shortcut, or #f"
+  (find (lambda (mode) (and (not (memq mode (list MMAIN MHELP)))
+                            (pair? (command-shortcuts command mode))))
+        (command-modes command)))
+
 (define (help-text)
-  "The help screen's text, made from the command table"
-  (let ([prompt-commands
-         (filter (lambda (c) (and (not (command-in-mode? c MMAIN))
-                                  (not (command-in-mode? c MHELP))))
-                 (command-table-commands editor-commands))])
+  "The help screen's text, made from the command table.  A command with
+   keys at a prompt is listed again with those keys under \"At a
+   prompt\"."
+  (let ([prompt-commands (filter prompt-shortcut-mode
+                                 (command-table-commands editor-commands))])
     (string-join
      (append
       (list "gano help"
@@ -692,7 +768,7 @@
             "")
       (map (lambda (c) (help-entry c MMAIN)) (command-table-commands editor-commands MMAIN))
       (list "" "At a prompt" "")
-      (map (lambda (c) (help-entry c (car (command-modes c)))) prompt-commands))
+      (map (lambda (c) (help-entry c (prompt-shortcut-mode c))) prompt-commands))
      "\n")))
 
 (define (cmd-help state)
@@ -730,6 +806,15 @@
       (set-prompt-input! p (common-prefix matches))
       (message! state "~a" (string-join matches " "))])))
 
+;; Commands that only redraw the screen.  They change nothing, so they
+;; neither end a run of typing (for undo) nor count as the last
+;; command (which would end a run of ^K cuts or A-6 copies): a garbled
+;; screen can be redrawn in the middle of either.
+(define screen-only-commands '("redraw"))
+
+(define (screen-only? name)
+  (and (member name screen-only-commands) #t))
+
 (define (cmd-extended state)
   "Ask for a command name and run that command"
   (ask-text! state "Command: " ""
@@ -740,9 +825,25 @@
                   [(string-null? name) (message! state "Cancelled")]
                   [(and command (command-in-mode? command MMAIN))
                    (execute-command! state command)
-                   (set-editor-last-command! state name)]
+                   (unless (screen-only? name)
+                     (set-editor-last-command! state name))]
                   [else (message! state "No command called \"~a\"" name)])))
              #:mode MEXTCMD))
+
+;; --- Jumping to the first or last line from a prompt ---
+
+(define (jump-command name proc)
+  "The editor's version of the standard command NAME, with the same
+   modes and shortcuts: PROC moves the cursor.  Used at a prompt (^Y,
+   ^V while searching, say), it closes the prompt first, as nano does."
+  (let ([standard (command-table-ref standard-commands name)])
+    (make-command name (command-help standard)
+                  (lambda (ctx)
+                    (let ([state (command-context-editor ctx)])
+                      (set-editor-prompt! state #f)
+                      (proc (editor-cbuf state))))
+                  #:modes (map (lambda (mode) (cons mode (command-shortcuts standard mode)))
+                               (command-modes standard)))))
 
 (define editor-commands
   (command-table-override
@@ -756,7 +857,7 @@
     (editor-command "command"   "Run a command by name" cmd-extended "A-x")
     (editor-command "help"      "Show the list of commands and keys" cmd-help "^G" "F1")
     (prompt-command "help-exit" "Close the help screen" cmd-help-exit
-                    (list MHELP) "^G" "^X" "q" "escape")
+                    (list MHELP) "^G" "^X" "q" "Q" "escape")
     ;; At prompts:
     (prompt-command "accept"    "Accept the answer" prompt-accept!
                     text-prompt-modes "enter")
@@ -779,12 +880,16 @@
                     "^\\" "A-r")
     ;; In place of the standard commands of these names:
     (editor-command "search"    "Search forward for text, wrapping" cmd-search "^W" "F6")
+    (editor-command "search-back" "Search backward for text, wrapping"
+                    (lambda (state) (cmd-search state #t)) "A-q")
     (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g")
     (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "^K")
     (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
     (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
     (editor-command "undo"      "Undo the last change" cmd-undo "A-u")
-    (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e"))))
+    (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e")
+    (jump-command "first-line" cbuf-beginning-of-buffer!)
+    (jump-command "last-line" cbuf-end-of-buffer!))))
 
 (define (command-context state)
   "What commands act on: the help text while it is shown, else the buffer"
@@ -800,14 +905,28 @@
 
 (define (run-in-editor! state command values)
   "Run COMMAND with the input VALUES, reporting an error in the status
-   line rather than letting it end the editor"
-  (catch #t
-    (lambda ()
-      (let ([message (command-result-message
-                      command (apply run-command command (command-context state) values))])
-        (when message (message! state "~a" message))))
-    (lambda (key . args)
-      (message! state "~a: ~a" (command-name command) (error-text key args)))))
+   line rather than letting it end the editor.
+
+   The editor has one clipboard.  The standard commands (cut, copy-word,
+   paste-prev, ...) use the buffer's cut buffer, so it is given the
+   clipboard's text first, and what one of them cuts or copies there
+   becomes the clipboard (unless the command set the clipboard itself,
+   as ^K does)."
+  (let* ([cbuf (editor-cbuf state)]
+         [clipboard (editor-clipboard state)]
+         [cut-buffer (if (string-null? clipboard) '() (list clipboard))])
+    (set-cbuf-cut-buffer! cbuf cut-buffer)
+    (catch #t
+      (lambda ()
+        (let ([message (command-result-message
+                        command (apply run-command command (command-context state) values))])
+          (when message (message! state "~a" message))))
+      (lambda (key . args)
+        (message! state "~a: ~a" (command-name command) (error-text key args))))
+    (let ([after (cbuf-cut-buffer cbuf)])
+      (when (and (eq? (editor-clipboard state) clipboard)
+                 (not (eq? after cut-buffer)))
+        (set-editor-clipboard! state (if (pair? after) (car after) ""))))))
 
 (define (input-label input)
   (let ([prompt (command-input-prompt input)])
@@ -817,6 +936,9 @@
                         (string-join (command-input-choices input) "/"))]
       [else (string-append prompt ": ")])))
 
+(define (combining-char? ch)
+  (memq (char-general-category ch) '(Mn Mc Me)))
+
 (define (parse-input input answer)
   "Convert the prompt ANSWER for INPUT; returns (VALUE) or an error
    message string."
@@ -824,17 +946,22 @@
     [(string) (list answer)]
     [(integer) (let ([n (string->number (string-trim-both answer))])
                  (if (exact-integer? n) (list n) (format #f "Not a whole number: ~a" answer)))]
-    [(char) (if (= (string-length answer) 1)
-                (list (string-ref answer 0))
-                "Type one character")]
+    ;; A letter typed with a combining accent is two code points, but
+    ;; is one character if Unicode has a precomposed form of it (NFC).
+    [(char) (let ([composed (string-normalize-nfc answer)])
+              (cond
+               [(= (string-length composed) 1) (list (string-ref composed 0))]
+               [(string-every combining-char? composed 1)
+                "That has no single-character form; type one character"]
+               [else "Type one character"]))]
     [(choice) (if (member answer (command-input-choices input))
                   (list answer)
                   (format #f "Not one of the choices: ~a" answer))]
     [else (format #f "Cannot ask for ~a" (command-input-kind input))]))
 
 (define (execute-command! state command)
-  "Ask for COMMAND's inputs one by one, then run it.  An empty answer
-   or ^C cancels it."
+  "Ask for COMMAND's inputs one by one, then run it.  ^C cancels it, and
+   so does an empty answer unless the input allows one."
   (let ask ([inputs (command-inputs command)] [values '()])
     (if (null? inputs)
         (run-in-editor! state command (reverse values))
@@ -844,7 +971,8 @@
                            (lambda (state yes?) (ask (cdr inputs) (cons yes? values))))
               (ask-text! state (input-label input) ""
                          (lambda (state answer)
-                           (if (string-null? answer)
+                           (if (and (string-null? answer)
+                                    (not (command-input-empty-ok? input)))
                                (message! state "Cancelled")
                                (let ([parsed (parse-input input answer)])
                                  (if (string? parsed)
@@ -871,20 +999,25 @@
   (cond
    [(eq? (key-symbol key) 'eof)           ; input closed: nothing more to do
     (when (editor-prompt state) (cancel-prompt! state))
+    (emergency-save! state)               ; keep the unsaved changes
     (cmd-force-quit state)]
    [(editor-prompt state)
     (handle-prompt-key state key)]
+   ;; A key bound to a command runs it, even one that would type a
+   ;; character, so that every shortcut the help lists works.
+   [(command-table-key-ref editor-commands (editor-mode state) key)
+    => (lambda (command)
+         (let ([name (command-name command)])
+           (unless (screen-only? name)
+             (set-editor-typing-run! state #f))
+           (execute-command! state command)
+           ;; Running a command by name counts as running that command
+           (unless (or (equal? name "command") (screen-only? name))
+             (set-editor-last-command! state name))))]
    [(and (eq? (editor-mode state) MMAIN)
          (or (insertable-char? key) (key-is? key "tab")))
     (cmd-insert-char state (or (key-char key) #\tab))
     (set-editor-last-command! state 'insert)]
-   [(command-table-key-ref editor-commands (editor-mode state) key)
-    => (lambda (command)
-         (set-editor-typing-run! state #f)
-         (execute-command! state command)
-         ;; Running a command by name counts as running that command
-         (unless (equal? (command-name command) "command")
-           (set-editor-last-command! state (command-name command))))]
    [else
     (set-editor-typing-run! state #f)
     (unknown-key state key)
@@ -970,13 +1103,38 @@
              (cons mark point)
              (cons point mark)))))
 
+(define (string-tail str cells)
+  "The longest end of STR that takes at most CELLS screen cells and does
+   not start with a zero-width character (a combining mark without the
+   character it belongs to)"
+  (let loop ([start 0])
+    (let ([tail (substring str start)])
+      (if (and (<= (string-cells tail) cells)
+               (or (string-null? tail)
+                   (positive? (string-cells (substring tail 0 1)))))
+          tail
+          (loop (+ start 1))))))
+
+(define (prompt-shown state)
+  "The open prompt as shown: its label and its input, made printable.
+   If they do not fit before the last column (kept for the cursor), the
+   input scrolls: its start is left out so that its end can be seen.
+   If even the label does not fit, the end of the whole is shown."
+  (let* ([prompt (editor-prompt state)]
+         [label (printable-string (prompt-label prompt))]
+         [input (printable-string (prompt-input prompt))]
+         [room (- (editor-width state) 1)]
+         [input-room (- room (string-cells label))])
+    (cond
+     [(<= (string-cells input) input-room) (string-append label input)]
+     [(positive? input-room) (string-append label (string-tail input input-room))]
+     [else (string-tail (string-append label input) room)])))
+
 (define (status-row state)
   "What the status row shows: the open prompt, or the status line"
-  (let ([prompt (editor-prompt state)])
-    (printable-string
-     (if prompt
-         (fit (string-append (prompt-label prompt) (prompt-input prompt)) (editor-width state))
-         (status-line state)))))
+  (if (editor-prompt state)
+      (fit (prompt-shown state) (editor-width state))
+      (printable-string (status-line state))))
 
 (define (help-row state n)
   "Help row N (1 or 2).  While a prompt is open, a message (such as the
@@ -988,10 +1146,9 @@
         (help-line (list-ref (help-rows (editor-mode state)) (- n 1)) width))))
 
 (define (prompt-cursor-column state)
-  "The 1-based column of the cursor in the open prompt"
-  (let ([prompt (editor-prompt state)])
-    (min (editor-width state)
-         (+ 1 (string-length (prompt-label prompt)) (string-length (prompt-input prompt))))))
+  "The 1-based column of the cursor in the open prompt: after what is
+   shown, counted in screen cells (a wide character takes two)"
+  (min (editor-width state) (+ 1 (string-cells (prompt-shown state)))))
 
 (define (editor-screen state)
   "Return the screen for STATE: what the terminal should show.  Also
@@ -1093,17 +1250,25 @@
         (lambda _ #f))))                 ; EINTR: let the caller look again
 
 (define (main-loop state)
-  ;; SIGWINCH only sets a flag; the loop notices it between waits.
-  (let ([old-handler (sigaction SIGWINCH)]
+  ;; The signal handlers only set flags; the loop notices them between
+  ;; waits.  SIGHUP (the terminal went away) and SIGTERM end the editor
+  ;; as the end of input does, keeping any unsaved changes.
+  (let ([old-handlers (map (lambda (sig) (cons sig (sigaction sig)))
+                           (list SIGWINCH SIGHUP SIGTERM))]
         [resized? #f]
+        [stop? #f]
         [port (current-input-port)])
     (dynamic-wind
       (lambda ()
-        (sigaction SIGWINCH (lambda (sig) (set! resized? #t))))
+        (sigaction SIGWINCH (lambda (sig) (set! resized? #t)))
+        (sigaction SIGHUP (lambda (sig) (set! stop? #t)))
+        (sigaction SIGTERM (lambda (sig) (set! stop? #t))))
       (lambda ()
         (redraw-screen)                 ; nothing of ours is on it yet
         (draw state)
         (let loop ()
+          (when stop?
+            (handle-key state (make-key #:symbol 'eof)))
           (unless (editor-quit? state)
             (when resized?
               (set! resized? #f)
@@ -1120,7 +1285,8 @@
                   (draw state))))
             (loop))))
       (lambda ()
-        (sigaction SIGWINCH (car old-handler) (cdr old-handler))))))
+        (for-each (lambda (old) (sigaction (car old) (cadr old) (cddr old)))
+                  old-handlers)))))
 
 (define (usage port program)
   (format port "Usage: ~a [FILE]~%~%" program)
@@ -1208,17 +1374,14 @@
                (force-output)))))
         (when failure
           (format (current-error-port) "~a: internal error: ~s~%" program failure)
-          (when (editor-modified? state)
-            ;; Like nano, keep the user's work in FILE.save.
-            (let ([backup (string-append (or filename "gano") ".save")])
-              (catch #t
-                (lambda ()
-                  (call-with-output-file backup
-                    (lambda (port) (put-string port (cbuf->text (editor-cbuf state))))
-                    #:encoding "UTF-8")
-                  (format (current-error-port) "~a: unsaved changes written to ~a~%"
-                          program backup))
-                (lambda _
-                  (format (current-error-port) "~a: could not write ~a; unsaved changes lost~%"
-                          program backup)))))
-          (exit 1))))))
+          ;; Like nano, keep the user's work in FILE.save.
+          (unless (editor-emergency-file state)
+            (emergency-save! state)))
+        (match (editor-emergency-file state)
+          [#f #f]
+          ['failed
+           (format (current-error-port) "~a: could not write unsaved changes; they are lost~%"
+                   program)]
+          [backup
+           (format (current-error-port) "~a: unsaved changes written to ~a~%" program backup)])
+        (when failure (exit 1))))))
