@@ -47,6 +47,8 @@
   #:use-module (gano rendering)     ; SGR attributes -> ANSI
   #:use-module (gano screen)        ; Screens, and updating the terminal
   #:use-module (gano commands)      ; Command table: names, modes, shortcuts
+  #:use-module ((gano cbuf-utils)   ; Matching as the buffer's search does
+                #:select (find-pattern-in-text))
   #:use-module (srfi srfi-1)        ; List utilities
   #:use-module (srfi srfi-9)        ; Record types
   #:use-module (srfi srfi-11)       ; let-values
@@ -521,15 +523,16 @@
 
 (define (find-next cbuf pattern)
   "Find PATTERN (ignoring case) after the cursor, wrapping at the end of
-   the buffer.  Returns (line index wrapped?) or #f."
+   the buffer.  Returns (line index wrapped?) or #f.  A match is found
+   as the buffer's search (and so replace) finds it: never part of a
+   letter and its combining marks."
   (let* ([lines (list->vector (cbuf-text cbuf))]
          [n (vector-length lines)]
          [line0 (cbuf-line-cur cbuf)]
          [index0 (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf))])
     (define (search-line line start)
       (let ([text (vector-ref lines line)])
-        (and (<= start (string-length text))
-             (string-contains-ci text pattern start))))
+        (find-pattern-in-text text pattern start #:case-insensitive? #t)))
     (let loop ([i 0])
       (and (<= i n)                     ; n+1 lines: line0 is visited twice
            (let* ([line (modulo (+ line0 i) n)]
@@ -545,8 +548,7 @@
   "The index of the last match of PATTERN (ignoring case) in TEXT that
    starts before LIMIT (#f for no limit), or #f"
   (let loop ([start 0] [found #f])
-    (let ([hit (and (<= start (string-length text))
-                    (string-contains-ci text pattern start))])
+    (let ([hit (find-pattern-in-text text pattern start #:case-insensitive? #t)])
       (if (and hit (or (not limit) (< hit limit)))
           (loop (+ hit 1) hit)
           found))))

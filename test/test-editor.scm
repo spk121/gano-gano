@@ -1503,6 +1503,37 @@
     (test-equal "leaving the cursor after the e" '(0 4) (cursor st))
     (delete-file (editor-filename st))))
 
+(test-group "searching never matches part of an accented letter"
+  ;; "café": the e carries a combining acute accent
+  (let ([st (open-editor "x café ten\n")])
+    (type! st '(ctrl . #\w) "e" 'enter)
+    (test-equal "^W for e skips the e of the decomposed é" '(0 8) (cursor st))
+    (cbuf-beginning-of-line! (editor-cbuf st))
+    (type! st '(ctrl . #\w) "é" 'enter)
+    (test-equal "but finds the whole é" '(0 5) (cursor st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "x café\n")])
+    (type! st '(ctrl . #\w) "e" 'enter)
+    (test-equal "with no other e, ^W finds none" "\"e\" not found" (editor-status-message st))
+    (type! st '(ctrl . #\\) "e" 'enter "a" 'enter)
+    (test-equal "just as replace finds none" "\"e\" not found" (editor-status-message st))
+    (type! st 'end '(alt . #\q) "e" 'enter)
+    (test-equal "nor does A-q" "\"e\" not found" (editor-status-message st))
+    (type! st '(ctrl . #\w) "́" 'enter)
+    (test-equal "nor the accent on its own" "\"́\" not found" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
+(test-group "ignoring case keeps the Turkish i letters apart"
+  (let ([st (open-editor "İ ı i\n")])
+    (type! st '(ctrl . #\w) "I" 'enter)
+    (test-equal "^W for I passes the dotted capital and dotless small i" '(0 4) (cursor st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "I İ ı i\n")])
+    (type! st '(ctrl . #\\) "i" 'enter "Z" 'enter "a")
+    (test-equal "^\\ replaces only I and i" "Z İ ı Z\n" (buffer-text st))
+    (test-equal "two of them" "Replaced 2 occurrences" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
 (define (help-screen-lines)
   "The lines of the help screen"
   (let ([st (open-editor "x\n" #:width 100 #:height 300)])

@@ -526,7 +526,7 @@
   (and (cbuf-mark-set? cbuf)
        (let ([selected-text (cbuf-get-region-text cbuf)])
          (and (if case-insensitive?
-                  (string-ci=? selected-text search-pattern)
+                  (string=? (fold-case selected-text) (fold-case search-pattern))
                   (string=? selected-text search-pattern))
               (begin
                 (replace-region! cbuf

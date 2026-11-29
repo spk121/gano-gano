@@ -717,4 +717,17 @@
     (cbuf-set-limit-column! cbuf 4)
     (test-equal "home and limit may be the same column" 4 (cbuf-limit-pos cbuf))))
 
+(test-group "case-insensitive replace keeps the Turkish i letters apart"
+  (let ([cbuf (make-cbuf #:initial-text "Ii İı")])
+    (test-equal "replace-all of I, ignoring case, changes only I and i" 2
+                (cbuf-search-replace-all! cbuf "I" "Z" #:case-insensitive? #t))
+    (test-equal "leaving the dotted capital and dotless small i" "ZZ İı"
+                (cbuf-text-cur cbuf)))
+  (let ([cbuf (make-cbuf #:initial-text "xK")])
+    (test-assert "a search for k finds the Kelvin sign"
+                 (cbuf-search-forward! cbuf "k" #:case-insensitive? #t))
+    (test-assert "and the selection is replaced"
+                 (cbuf-search-replace! cbuf "k" "Q" #:case-insensitive? #t))
+    (test-equal "with the replacement" "xQ" (cbuf-text-cur cbuf))))
+
 (test-end "cbuf-standard")
