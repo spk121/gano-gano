@@ -276,9 +276,13 @@
               ("^A" "line-start") ("^E" "line-end") ("^Y" "page-up") ("^V" "page-down")
               ("up" "prev-line") ("down" "next-line") ("left" "back") ("right" "forward")
               ("pageup" "page-up") ("pagedown" "page-down") ("home" "home") ("end" "line-end")
-              ("backspace" "backspace") ("delete" "delete") ("enter" "newline") ("tab" "tab")
+              ("backspace" "backspace") ("delete" "delete") ("enter" "newline")
               ("A-\\" "first-line") ("A-/" "last-line") ("^^" "set-mark") ("A-6" "copy")
               ("A-down" "scroll-up") ("A-up" "scroll-down") ("^L" "redraw")))
+  (test-assert "Tab runs no command: it types a tab"
+               (not (command-table-key-ref standard-commands MMAIN "tab")))
+  (test-assert "the tab command is run by name"
+               (command-extended-only? (command-table-ref standard-commands "tab") MMAIN))
   (for-each (lambda (mode)
               (test-equal (format #f "^L redraws in ~a mode" mode) "redraw"
                           (command-name (command-table-key-ref standard-commands mode "^L"))))

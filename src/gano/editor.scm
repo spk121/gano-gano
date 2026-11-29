@@ -26,8 +26,8 @@
 ;;; editor's state; the prompt keys (accept, cancel, ...); and A-x, which
 ;;; runs any main-mode command by name.  A command that needs input from
 ;;; the user gets it through prompts in the status line before it runs.
-;;; Printable characters and Tab are typed directly, into the text or
-;;; into the open prompt.
+;;; Printable characters and Tab that no command is bound to are typed
+;;; directly, into the text or into the open prompt.
 ;;;
 ;;; Undo and redo use the buffer's own undo history (cbuf-undo,
 ;;; cbuf-redo!).  Typing is undone a word at a time: the first character
@@ -927,10 +927,8 @@
     (cmd-force-quit state)]
    [(editor-prompt state)
     (handle-prompt-key state key)]
-   [(and (eq? (editor-mode state) MMAIN)
-         (or (insertable-char? key) (key-is? key "tab")))
-    (cmd-insert-char state (or (key-char key) #\tab))
-    (set-editor-last-command! state 'insert)]
+   ;; A key bound to a command runs it, even one that would type a
+   ;; character, so that every shortcut the help lists works.
    [(command-table-key-ref editor-commands (editor-mode state) key)
     => (lambda (command)
          (set-editor-typing-run! state #f)
@@ -938,6 +936,10 @@
          ;; Running a command by name counts as running that command
          (unless (equal? (command-name command) "command")
            (set-editor-last-command! state (command-name command))))]
+   [(and (eq? (editor-mode state) MMAIN)
+         (or (insertable-char? key) (key-is? key "tab")))
+    (cmd-insert-char state (or (key-char key) #\tab))
+    (set-editor-last-command! state 'insert)]
    [else
     (set-editor-typing-run! state #f)
     (unknown-key state key)

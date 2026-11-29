@@ -674,8 +674,8 @@
 (buffer-command "newline"     "Insert a line break" cbuf-insert-newline!
                 `(,MMAIN "enter"))
 (buffer-command "newl-indent" "Insert a line break and indent" cbuf-newline-and-indent!)
-(buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!
-                `(,MMAIN "tab"))
+;; No shortcut: the Tab key types a tab character, as in nano
+(buffer-command "tab"         "Insert spaces to the next tab stop" cbuf-handle-tab!)
 (buffer-command "delete"      "Delete the character under the cursor" delete-joining!
                 `(,MMAIN "delete" "^D"))
 (buffer-command "backspace"   "Delete the character before the cursor" backspace-joining!

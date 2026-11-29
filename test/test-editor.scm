@@ -287,6 +287,10 @@
     (type! st 'right 'tab)
     (test-equal "Tab inserts a tab" "a\tb\n" (buffer-text st))
     (test-assert "and it is drawn as spaces" (string-contains (render-screen st) "a       b"))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "ab\n")])
+    (type! st 'right '(alt . #\x) "tab" 'enter)
+    (test-equal "A-x tab inserts spaces to the next tab stop" "a       b\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
 (test-group "cut and paste"
@@ -1150,6 +1154,21 @@
     (type! st '(alt . #\x) "replace-all" 'enter "-" 'enter '(ctrl . #\c))
     (test-equal "^C still cancels at the replacement" "Cancelled" (editor-status-message st))
     (test-equal "leaving the text" "a-b\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
+;; Last, as it adds a command to the editor's table
+(test-group "a shortcut on a printable key runs its command"
+  (command-table-add!
+   editor-commands
+   (make-command "snowman" "Say snowman"
+                 (lambda (ctx) (set-editor-status-message! (command-context-editor ctx) "snowman"))
+                 #:modes `((,MMAIN ,(string #\x2603)))))
+  (let ([st (open-editor "ab\n")])
+    (type! st (string #\x2603))
+    (test-equal "the command runs" "snowman" (editor-status-message st))
+    (test-equal "rather than the key being typed" "ab\n" (buffer-text st))
+    (type! st '(alt . #\x) (string #\x2603))
+    (test-equal "at a prompt it is still typed" (string #\x2603) (editor-prompt-input st))
     (delete-file (editor-filename st))))
 
 (test-end "editor")
