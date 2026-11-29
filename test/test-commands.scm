@@ -754,4 +754,7 @@
 (test-group "^K i: indenting and commenting the region"
   (check-group "^K i" '(("i" "indent-reg") ("o" "outdent-reg") ("a" "align") ("c" "comment-reg") ("u" "uncomment") ("s" "set-comment"))))
 
+(test-group "^K w: whitespace"
+  (check-group "^K w" '(("t" "tabify") ("u" "untabify") ("r" "tabify-reg") ("e" "untabify-rg") ("x" "trim-trail") ("s" "trim-region"))))
+
 (test-end "commands")

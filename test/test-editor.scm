@@ -1606,6 +1606,12 @@
     (test-equal "^K i o outdents them" "a\nb\n" (buffer-text st))
     (delete-file (editor-filename st))))
 
+(test-group "^K w: whitespace"
+  (let ([st (open-editor "a  \nb\t\n")])
+    (type! st '(ctrl . #\k) "w" "x")
+    (test-equal "^K w x deletes trailing whitespace" "a\nb\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

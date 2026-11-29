@@ -945,16 +945,22 @@
 
 ;;; ---- Whitespace -------------------------------------------------
 
-(buffer-command "tabify"      "Turn spaces into tabs in the buffer" cbuf-tabify-buffer!)
-(buffer-command "untabify"    "Turn tabs into spaces in the buffer" cbuf-untabify-buffer!)
+(buffer-command "tabify"      "Turn spaces into tabs in the buffer" cbuf-tabify-buffer!
+                `(,MMAIN "^K w t"))
+(buffer-command "untabify"    "Turn tabs into spaces in the buffer" cbuf-untabify-buffer!
+                `(,MMAIN "^K w u"))
 (buffer-command "tabify-reg"  "Turn spaces into tabs in the region"
-                cbuf-tabify-lines-in-selected-region!)
+                cbuf-tabify-lines-in-selected-region!
+                `(,MMAIN "^K w r"))
 (buffer-command "untabify-rg" "Turn tabs into spaces in the region"
-                cbuf-untabify-lines-in-selected-region!)
+                cbuf-untabify-lines-in-selected-region!
+                `(,MMAIN "^K w e"))
 (buffer-command "trim-trail"  "Delete trailing whitespace"
-                cbuf-delete-trailing-whitespace!)
+                cbuf-delete-trailing-whitespace!
+                `(,MMAIN "^K w x"))
 (buffer-command "trim-region" "Trim whitespace around the selection"
-                cbuf-trim-whitespace!)
+                cbuf-trim-whitespace!
+                `(,MMAIN "^K w s"))
 
 ;;; ---- Final newline ----------------------------------------------
 
