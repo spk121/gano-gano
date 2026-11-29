@@ -1086,11 +1086,17 @@
               str))
 
 (define (fit str width)
-  "Pad or truncate STR to exactly WIDTH characters."
+  "Pad or truncate STR to take exactly WIDTH screen cells (a wide
+   character takes two, a combining mark none; one that would cross the
+   edge is left out and its cell padded)."
   (let ([len (string-length str)])
-    (if (>= len width)
-        (substring str 0 width)
-        (string-append str (make-string (- width len) #\space)))))
+    (let loop ([i 0] [cells 0])
+      (if (= i len)
+          (string-append str (make-string (- width cells) #\space))
+          (let ([w (string-cells (string (string-ref str i)))])
+            (if (> (+ cells w) width)
+                (string-append (substring str 0 i) (make-string (- width cells) #\space))
+                (loop (+ i 1) (+ cells w))))))))
 
 (define (status-line state)
   (let* ([cbuf (editor-cbuf state)]
@@ -1104,7 +1110,8 @@
          [msg (editor-status-message state)]
          [middle (if (string-null? msg) "" (string-append "  [ " msg " ]"))]
          [left+middle (string-append left middle)]
-         [gap (- width (string-length left+middle) (string-length right))])
+         ;; measured in screen cells: a wide character takes two
+         [gap (- width (string-cells left+middle) (string-cells right))])
     (if (>= gap 1)
         (string-append left+middle (make-string gap #\space) right)
         (fit left+middle width))))

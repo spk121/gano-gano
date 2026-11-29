@@ -1429,6 +1429,21 @@
                   (screen-cursor-col screen)))
     (delete-file (editor-filename st))))
 
+(test-group "wide characters in the status line"
+  (define (status-row name msg)
+    (let ([st (make-editor-state #:filename name #:cbuf (make-cbuf #:initial-text "x")
+                                 #:width 40 #:height 6)])
+      (set-editor-status-message! st msg)
+      (screen-row-string (editor-screen st) 3)))
+  (test-assert "a wide file name leaves the position in view"
+               (string-suffix? "Ln 1, Col 1 " (status-row "日本語のファイル.txt" "")))
+  (test-assert "so does a wide message that fits beside it"
+               (string-suffix? "Ln 1, Col 1 " (status-row "notes.txt" "保存した")))
+  (test-equal "and the row is exactly the screen's width" 40
+              (string-cells (status-row "日本語のファイル.txt" "")))
+  (let ([row (status-row (string-append (make-string 30 #\x65e5) ".txt") "")])
+    (test-equal "one too long to fit is cut at a whole character" 40 (string-cells row))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
