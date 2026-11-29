@@ -1503,6 +1503,52 @@
     (test-equal "leaving the cursor after the e" '(0 4) (cursor st))
     (delete-file (editor-filename st))))
 
+(define (help-screen-lines)
+  "The lines of the help screen"
+  (let ([st (open-editor "x\n" #:width 100 #:height 300)])
+    (type! st '(ctrl . #\g))
+    (let ([lines (cbuf-text (car ((@@ (gano editor) editor-help) st)))])
+      (delete-file (editor-filename st))
+      lines)))
+
+(define (help-line-of name)
+  "The help screen line for the command NAME (the first, in the main part)"
+  (find (lambda (line) (string-prefix? (string-append name " ") line)) (help-screen-lines)))
+
+(test-group "the help separates a command's keys"
+  (test-assert "with commas" (string-contains (help-line-of "search") "^W, F6"))
+  (test-assert "even ^K shortcuts, which have spaces in them"
+               (string-contains (help-line-of "first-line") "A-\\, C-home, ^K g t"))
+  (let ([column (lambda (name)
+                  (string-contains (help-line-of name)
+                                   (command-help (command-table-ref editor-commands name))))])
+    (test-equal "and the help texts line up, however many keys there are"
+                '(#t #t #t)
+                (map (lambda (name) (= (column name) (column "save")))
+                     '("first-line" "normalize" "select-all")))))
+
+(test-group "the help lists commands in main-help-order"
+  (define names (filter-map (@@ (gano editor) help-order-name) main-help-order))
+  (define (index-of line) (list-index (lambda (l) (string=? l line)) (help-screen-lines)))
+  (define (index-of-command name)
+    (list-index (lambda (l) (string-prefix? (string-append name " ") l)) (help-screen-lines)))
+  (test-equal "every name in the order is a main-mode command" '()
+              (filter (lambda (name) (let ([c (command-table-ref editor-commands name)])
+                                       (not (and c (command-in-mode? c MMAIN)))))
+                      names))
+  (test-equal "none is listed twice" (length names) (length (delete-duplicates names)))
+  (test-assert "and none is left out, for now" (not (index-of "Other commands")))
+  (test-equal "a symbol names a command too" "save" ((@@ (gano editor) help-order-name) 'save))
+  (test-assert "files come first, before moving the cursor"
+               (< (index-of "Files and exiting") (index-of-command "save")
+                  (index-of "Moving the cursor") (index-of-command "forward")))
+  (test-assert "in the order given"
+               (< (index-of-command "save") (index-of-command "write-out")
+                  (index-of-command "exit") (index-of-command "discard")))
+  (test-assert "and the last group before the prompt keys"
+               (< (index-of "Margins and the final newline") (index-of-command "apply-fnl")
+                  (index-of "At a prompt"))))
+
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"
   (command-table-add!
@@ -1799,5 +1845,15 @@
     (type! st '(ctrl . #\k) 'eof)
     (test-assert "end of input after ^K still quits" (editor-quit? st))
     (delete-file (editor-filename st))))
+
+
+(test-group "a command missing from main-help-order is still in the help"
+  (define lines (help-screen-lines))
+  (define (index-of line) (list-index (lambda (l) (string=? l line)) lines))
+  (define (index-of-command name)
+    (list-index (lambda (l) (string-prefix? (string-append name " ") l)) lines))
+  (test-assert "under Other commands, at the end of the editing part"
+               (< (index-of-command "apply-fnl") (index-of "Other commands")
+                  (index-of-command "k-test") (index-of "At a prompt"))))
 
 (test-end "editor")
