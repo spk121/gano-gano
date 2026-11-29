@@ -546,4 +546,13 @@
                 (string-length (screen-update-string a b))
                 (show-screen b (%make-void-port "w")))))
 
+(test-group "string-cells"
+  (test-equal "ASCII, one each" 3 (string-cells "abc"))
+  (test-equal "wide characters, two each" 4 (string-cells "\u65e5\u672c"))
+  (test-equal "combining marks, none" 1 (string-cells "e\u0301"))
+  (test-equal "control characters, one (shown as ?)" 2 (string-cells "a\x01"))
+  (test-equal "empty" 0 (string-cells ""))
+  (test-equal "the same as screen-put-string! advances" 5
+              (screen-put-string! (make-screen 20 1) 0 0 "\u65e5e\u0301\x01x")))
+
 (test-end "screen")

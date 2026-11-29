@@ -1113,10 +1113,11 @@
         (help-line (list-ref (help-rows (editor-mode state)) (- n 1)) width))))
 
 (define (prompt-cursor-column state)
-  "The 1-based column of the cursor in the open prompt"
+  "The 1-based column of the cursor in the open prompt: after what is
+   shown, counted in screen cells (a wide character takes two)"
   (let ([prompt (editor-prompt state)])
     (min (editor-width state)
-         (+ 1 (string-length (prompt-label prompt)) (string-length (prompt-input prompt))))))
+         (+ 1 (string-cells (string-append (prompt-label prompt) (prompt-input prompt)))))))
 
 (define (editor-screen state)
   "Return the screen for STATE: what the terminal should show.  Also

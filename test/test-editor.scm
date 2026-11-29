@@ -1016,6 +1016,14 @@
       (test-assert "prompt drawn on the status row" (string-contains screen "\x1b[8;1H\x1b[7mSearch: ab"))
       (test-assert "prompt help, from the search mode's shortcuts" (string-contains screen "^C cancel"))
       (test-assert "cursor in the prompt" (string-suffix? "\x1b[8;11H\x1b[?25h" screen)))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "x\n" #:width 40 #:height 10)])
+    (type! st '(ctrl . #\w) "\u65e5\u672c")
+    (let ([screen (editor-screen st)])
+      (test-equal "wide characters take two columns each, the cursor after them"
+                  (list 7 12) (list (screen-cursor-row screen) (screen-cursor-col screen))))
+    (type! st '(ctrl . #\u) "e\u0301")
+    (test-equal "a combining mark takes none" 9 (screen-cursor-col (editor-screen st)))
     (delete-file (editor-filename st))))
 
 ;;; ---------------------------------------------------------------
