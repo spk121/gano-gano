@@ -571,4 +571,21 @@
     (cbuf-swap-current-and-following-line! cbuf)
     (test-equal "which takes its mark up" '(0 3) (mark-of cbuf))))
 
+(test-group "tabifying keeps the mark on its text"
+  (let ([cbuf (marked "        abc\nx" 1 0 0 9)])
+    (cbuf-tabify-buffer! cbuf)
+    (test-equal "tabify" '(0 2) (mark-of cbuf))
+    (test-equal "still before the b" "bc" (substring (car (cbuf-text cbuf)) (cbuf-mark-x-data cbuf))))
+  (let ([cbuf (marked "\tabc\nx" 1 0 0 2)])
+    (cbuf-untabify-buffer! cbuf)
+    (test-equal "untabify" '(0 9) (mark-of cbuf))
+    (test-equal "still before the b" "bc" (substring (car (cbuf-text cbuf)) (cbuf-mark-x-data cbuf))))
+  (let ([cbuf (marked "        abc\nx" 1 0 0 3)])
+    (cbuf-tabify-buffer! cbuf)
+    (test-equal "a mark among spaces that become a tab goes before the tab" '(0 0)
+                (mark-of cbuf)))
+  (let ([cbuf (marked "ab\n        abc" 1 0 0 1)])
+    (cbuf-tabify-buffer! cbuf)
+    (test-equal "a mark on a line that does not change stays" '(0 1) (mark-of cbuf))))
+
 (test-end "cbuf-extra-mark")

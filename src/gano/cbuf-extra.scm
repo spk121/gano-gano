@@ -720,8 +720,10 @@
 
 (define (convert-lines! cbuf start-line end-line convert undo?)
   "Replace each line from START-LINE to END-LINE with (CONVERT text sgr-list),
-   which returns (new-text . new-sgr-list).  Undo covers only the span of
-   lines that actually change.  The cursor keeps its line and column."
+   which returns (new-text . new-sgr-list), a change that keeps each
+   character in its column.  Undo covers only the span of lines that
+   actually change.  The cursor keeps its line and position; the mark
+   keeps its column, so it stays on its text."
   (let* ([new-lines
           (map (lambda (line)
                  (let* ([m (line-metrics cbuf line)]
@@ -738,6 +740,14 @@
       (let ([original-line (cbuf-line-cur cbuf)]
             [original-x (cbuf-x-data cbuf)])
         (cbuf-save-line-range-undo! cbuf (first changed) (last changed) undo?)
+        (when (and (cbuf-mark-set? cbuf) (memv (cbuf-mark-line cbuf) changed))
+          (let* ([line (cbuf-mark-line cbuf)]
+                 [column (text-metrics-x-data->x-cell (line-metrics cbuf line)
+                                                     (cbuf-mark-x-data cbuf))]
+                 [new-metrics (list-ref new-lines (- line start-line))])
+            (set-cbuf-mark-x-data! cbuf
+                                   (or (and column (text-metrics-x-cell->x-data new-metrics column))
+                                       (text-metrics-string-base-length new-metrics)))))
         (for-each (lambda (line m) (cbuf-restore-line-metrics! cbuf line m))
                   (iota (length new-lines) start-line) new-lines)
         (set-cbuf-modified?! cbuf #t)
