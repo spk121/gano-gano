@@ -333,7 +333,7 @@
     (test-equal "commands that ask"
                 '("clear" "final-nl" "goto-col" "goto-line" "insert-char" "insert-text"
                   "replace" "replace-all" "replace-sel" "search" "search-back" "search-ci"
-                  "search-word" "set-comment" "set-index" "set-line" "set-text"
+                  "search-word" "set-comment" "set-home" "set-index" "set-limit" "set-line" "set-text"
                   "view-back" "view-fwd" "view-page")
                 (sort (map command-name (filter command-needs-input?
                                                 (command-table-commands standard-commands)))

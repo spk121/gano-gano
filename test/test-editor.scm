@@ -1662,6 +1662,70 @@
                    (filter (lambda (c) (null? (command-shortcuts c MMAIN)))
                            (command-table-commands editor-commands MMAIN)))))
 
+(test-group "home at column 5 and limit at column 72 on 80-column text"
+  (define line80 (string-concatenate (make-list 8 "1234567890")))
+  (define (set-margins! st)
+    (type! st '(ctrl . #\k) "p" "h" "5" 'enter)
+    (test-equal "^K p h sets the home column" "Home is now column 5" (editor-status-message st))
+    (type! st '(ctrl . #\k) "p" "l" "72" 'enter)
+    (test-equal "^K p l the limit column" "Limit is now column 72" (editor-status-message st)))
+  (let ([st (open-editor (string-append line80 "\n" line80 "\nabc\n\tabc\n") #:width 100)])
+    (set-margins! st)
+    (type! st 'end 'home)
+    (test-equal "home goes to column 5" '(0 4) (cursor st))
+    (type! st '(ctrl . #\k) "g" "m")
+    (test-equal "limit to column 72" '(0 71) (cursor st))
+    (type! st 'down 'home)
+    (test-equal "on the next line too" '(1 4) (cursor st))
+    (type! st '(ctrl . #\k) "g" "m")
+    (test-equal "and its limit" '(1 71) (cursor st))
+    (type! st 'down 'home)
+    (test-equal "a line shorter than the home: home goes to its end" '(2 3) (cursor st))
+    (type! st '(ctrl . #\k) "g" "m")
+    (test-equal "and so does limit" '(2 3) (cursor st))
+    (type! st 'down 'end 'home)
+    (test-equal "a tab across the home column: home goes to the tab" '(3 0) (cursor st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor (string-append "  hello  \n" (make-string 68 #\x) "\n"
+                                        (make-string 69 #\y) "\n" line80 "\n")
+                         #:width 100)])
+    (set-margins! st)
+    (type! st '(ctrl . #\k) "l" "c")
+    (let ([text (cbuf-text-cur (editor-cbuf st))])
+      (test-equal "center puts the text between home and limit"
+                  (string-append (make-string 35 #\space) "hello") text)
+      (let* ([start (string-index text #\h)]
+             [end (- (string-length text) 1)])
+        (test-equal "31 columns after the home (column 5)" 31 (- start 4))
+        (test-equal "and 32 before the limit (column 72): as even as it can be" 32 (- 71 end))))
+    (test-equal "the cursor at the start of the text" '(0 35) (cursor st))
+    (type! st 'down '(ctrl . #\k) "l" "c")
+    (test-equal "68 columns, the room between home and limit, start at the home"
+                (string-append (make-string 4 #\space) (make-string 68 #\x))
+                (cbuf-text-cur (editor-cbuf st)))
+    (type! st 'down '(ctrl . #\k) "l" "c")
+    (test-equal "69 columns do not fit, and are left alone" (make-string 69 #\y)
+                (cbuf-text-cur (editor-cbuf st)))
+    (type! st 'down '(ctrl . #\k) "l" "c")
+    (test-equal "nor does an 80-column line" line80 (cbuf-text-cur (editor-cbuf st)))
+    (type! st '(alt . #\u) '(alt . #\u) '(alt . #\u))
+    (test-equal "undo takes the centering back" "  hello  "
+                (car (cbuf-text (editor-cbuf st))))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "abc\n")])
+    (set-margins! st)
+    (type! st '(ctrl . #\k) "p" "h" "73" 'enter)
+    (test-assert "a home past the limit is refused"
+                 (string-contains (editor-status-message st) "must be from 1 to the limit column, 72"))
+    (type! st '(ctrl . #\k) "p" "h" "0" 'enter)
+    (test-assert "as is column 0" (string-contains (editor-status-message st) "must be from 1"))
+    (type! st '(ctrl . #\k) "p" "l" "4" 'enter)
+    (test-assert "and a limit before the home"
+                 (string-contains (editor-status-message st) "at least the home column, 5"))
+    (test-equal "leaving home and limit where they were" '(4 71)
+                (list (cbuf-home-pos (editor-cbuf st)) (cbuf-limit-pos (editor-cbuf st))))
+    (delete-file (editor-filename st))))
+
 ;; Also changes the editor's table, so last too
 (test-group "^K introduces a command letter"
   (command-table-add!

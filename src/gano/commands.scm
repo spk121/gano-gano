@@ -650,6 +650,14 @@
                 `(,MMAIN "^E" "end"))
 (buffer-command "home"        "Go to the line's home position" cbuf-goto-home!
                 `(,MMAIN "home" "^K g h"))
+(asking-command "set-home"    "Set the home column"
+                (list (ask 'integer "Home column (from 1)" #:mode MGOTOLINE))
+                (lambda (cbuf column) (cbuf-set-home-column! cbuf (- column 1)) column)
+                `(,MMAIN "^K p h"))
+(asking-command "set-limit"   "Set the limit column"
+                (list (ask 'integer "Limit column (from 1)" #:mode MGOTOLINE))
+                (lambda (cbuf column) (cbuf-set-limit-column! cbuf (- column 1)) column)
+                `(,MMAIN "^K p l"))
 (buffer-command "limit"       "Go to the line's limit position" cbuf-goto-limit!
                 `(,MMAIN "^K g m"))
 (buffer-command "first-line"  "Go to the first line of the file" cbuf-beginning-of-buffer!
@@ -1005,6 +1013,8 @@
 
 (define (not-found found?) (and (not found?) "Not found"))
 
+(report! "set-home" (lambda (column) (format #f "Home is now column ~a" column)))
+(report! "set-limit" (lambda (column) (format #f "Limit is now column ~a" column)))
 (report! "normalize" (lambda (form)
                        (case form
                          [(nfd) "Line decomposed (NFD)"]

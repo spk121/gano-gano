@@ -35,6 +35,8 @@
     cbuf-goto-line!
     cbuf-goto-home!
     cbuf-goto-limit!
+    cbuf-set-home-column!
+    cbuf-set-limit-column!
     cbuf-page-up!
     cbuf-page-down!
     cbuf-forward-word!
@@ -221,6 +223,29 @@
 (define (cbuf-goto-limit! cbuf)
   "Move cursor to limit position of current line"
   (cbuf-set-positions! cbuf (cbuf-limit-pos cbuf) (cbuf-limit-type cbuf)))
+
+;; Setting the home or the limit by column makes both columns
+;; (presentation positions): the two share one type.  Their defaults,
+;; 0 and 79, mean the same either way for text without tabs or wide
+;; characters.
+
+(define (cbuf-set-home-column! cbuf column)
+  "Make COLUMN (0-based, at most the limit) the home position, as a
+   screen column"
+  (unless (and (exact-integer? column) (<= 0 column (cbuf-limit-pos cbuf)))
+    (error (format #f "The home column must be from 1 to the limit column, ~a"
+                   (+ 1 (cbuf-limit-pos cbuf)))))
+  (set-cbuf-limit-type! cbuf 'presentation)
+  (set-cbuf-home-pos! cbuf column))
+
+(define (cbuf-set-limit-column! cbuf column)
+  "Make COLUMN (0-based, at least the home) the limit position, as a
+   screen column"
+  (unless (and (exact-integer? column) (>= column (cbuf-home-pos cbuf)))
+    (error (format #f "The limit column must be at least the home column, ~a"
+                   (+ 1 (cbuf-home-pos cbuf)))))
+  (set-cbuf-limit-type! cbuf 'presentation)
+  (set-cbuf-limit-pos! cbuf column))
 
 (define (cbuf-page-up! cbuf)
   "Move cursor up one page (form size) of lines"

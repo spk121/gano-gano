@@ -702,4 +702,19 @@
     (cbuf-undo cbuf)
     (test-equal "undone at once" '("a" "b") (cbuf-text cbuf))))
 
+(test-group "setting the home and limit columns"
+  (let ([cbuf (make-cbuf #:initial-text "abc")])
+    (test-eq "data positions to start with" 'data (cbuf-limit-type cbuf))
+    (cbuf-set-home-column! cbuf 4)
+    (test-equal "the home column is set" 4 (cbuf-home-pos cbuf))
+    (test-eq "as a screen column" 'presentation (cbuf-limit-type cbuf))
+    (cbuf-set-limit-column! cbuf 71)
+    (test-equal "the limit column is set" 71 (cbuf-limit-pos cbuf))
+    (test-error "a home past the limit is refused" #t (cbuf-set-home-column! cbuf 72))
+    (test-error "a negative home is refused" #t (cbuf-set-home-column! cbuf -1))
+    (test-error "a limit before the home is refused" #t (cbuf-set-limit-column! cbuf 3))
+    (test-equal "leaving them as they were" '(4 71) (list (cbuf-home-pos cbuf) (cbuf-limit-pos cbuf)))
+    (cbuf-set-limit-column! cbuf 4)
+    (test-equal "home and limit may be the same column" 4 (cbuf-limit-pos cbuf))))
+
 (test-end "cbuf-standard")
