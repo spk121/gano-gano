@@ -1534,6 +1534,24 @@
     (test-equal "two of them" "Replaced 2 occurrences" (editor-status-message st))
     (delete-file (editor-filename st))))
 
+(test-group "the keypad's digits and operators type their characters"
+  (define (kp sym) (make-key #:symbol sym))
+  (let ([st (open-editor "\n")])
+    (for-each (lambda (s) (handle-key st (kp s)))
+              '(keypad-1 keypad-2 keypad-plus keypad-3 keypad-period keypad-0 keypad-minus
+                keypad-multiply keypad-divide keypad-9))
+    (test-equal "into the text" "12+3.0-*/9\n" (buffer-text st))
+    (type! st '(alt . #\u))
+    (test-equal "as one run of typing, undone together" "\n" (buffer-text st))
+    (type! st '(ctrl . #\_))
+    (handle-key st (kp 'keypad-1))
+    (test-equal "and at a prompt" "1" (editor-prompt-input st))
+    (type! st '(ctrl . #\c))
+    (handle-key st (make-key #:symbol 'keypad-5 #:ctrl? #t))
+    (test-equal "a keypad key with a modifier types nothing" "\n" (buffer-text st))
+    (test-equal "and is reported" "Unknown key: C-kp5" (editor-status-message st))
+    (delete-file (editor-filename st))))
+
 (define (help-screen-lines)
   "The lines of the help screen"
   (let ([st (open-editor "x\n" #:width 100 #:height 300)])
@@ -1579,6 +1597,28 @@
   (test-assert "and the last group before the prompt keys"
                (< (index-of "Margins and the final newline") (index-of-command "apply-fnl")
                   (index-of "At a prompt"))))
+
+(test-group "the old Windows keys cut, copy and paste"
+  (define (keys-of bytes) (with-input-from-string bytes (lambda () (list ((@ (gano terminal) terminal-read-key))))))
+  (define (press-bytes st bytes) (for-each (lambda (k) (handle-key st k)) (keys-of bytes)))
+  (let ([st (open-editor "one\ntwo\nthree\n")])
+    (press-bytes st "\x1b[3;2~")                  ; Shift+Delete, as xterm sends it
+    (test-equal "Shift+Delete cuts the line" "two\nthree\n" (buffer-text st))
+    (test-equal "into the clipboard" "one\n" (editor-clipboard st))
+    (press-bytes st "\x1b[2;5~")                  ; Ctrl+Insert
+    (test-equal "Ctrl+Insert copies the line" "two\n" (editor-clipboard st))
+    (test-equal "leaving the text alone" "two\nthree\n" (buffer-text st))
+    (press-bytes st "\x1b[2;2~")                  ; Shift+Insert
+    (test-equal "Shift+Insert pastes it" "two\ntwo\nthree\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (let ([st (open-editor "one two\n")])
+    (type! st 'right '(ctrl . #\k) "s" "w")
+    (press-bytes st "\x1b[3;2~")
+    (test-equal "Shift+Delete cuts a selection" "one" (editor-clipboard st))
+    (test-equal "out of the text" " two\n" (buffer-text st))
+    (delete-file (editor-filename st)))
+  (test-assert "the help shows the usual keys first"
+               (string-contains (help-line-of "paste") "^U, S-insert")))
 
 ;; Last, as it adds a command to the editor's table
 (test-group "a shortcut on a printable key runs its command"

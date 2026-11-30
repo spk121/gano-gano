@@ -768,6 +768,22 @@
 (define (unknown-key state key)
   (message! state "Unknown key: ~a" (key->string key)))
 
+(define keypad-chars
+  '((keypad-0 . #\0) (keypad-1 . #\1) (keypad-2 . #\2) (keypad-3 . #\3) (keypad-4 . #\4)
+    (keypad-5 . #\5) (keypad-6 . #\6) (keypad-7 . #\7) (keypad-8 . #\8) (keypad-9 . #\9)
+    (keypad-multiply . #\*) (keypad-plus . #\+) (keypad-minus . #\-)
+    (keypad-period . #\.) (keypad-divide . #\/)))
+
+(define (typed-char key)
+  "The character KEY types, if it is not bound to a command: a printable
+   character, Tab, or a keypad digit or operator (without modifiers); else #f"
+  (cond
+   [(insertable-char? key) (key-char key)]
+   [(key-is? key "tab") #\tab]
+   [(and (key-symbol key) (not (key-modifier? key)) (assq (key-symbol key) keypad-chars))
+    => cdr]
+   [else #f]))
+
 (define (insertable-char? key)
   "Does KEY type a character into the text?  Control characters do not:
    C0 and DEL arrive as control keys, and C1 (U+0080 to U+009F) are
@@ -1030,9 +1046,10 @@
     (editor-command "search-back" "Search backward for text, wrapping"
                     (lambda (state) (cmd-search state #t)) "A-q")
     (editor-command "goto-line" "Go to a line and column" cmd-goto-line "^_" "A-g" "^K g l")
-    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9")
-    (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6")
-    (editor-command "paste"     "Paste the cut text" cmd-paste "^U")
+    ;; Shift+Delete, Ctrl+Insert and Shift+Insert as in old Windows (CUA)
+    (editor-command "cut-line"  "Cut the selection, or else the line" cmd-cut-line "F9" "S-delete")
+    (editor-command "copy"      "Copy the selection, or else the line" cmd-copy "A-6" "C-insert")
+    (editor-command "paste"     "Paste the cut text" cmd-paste "^U" "S-insert")
     (editor-command "undo"      "Undo the last change" cmd-undo "A-u")
     (editor-command "redo"      "Redo the last undone change" cmd-redo "A-e")
     (jump-command "first-line" cbuf-beginning-of-buffer!)
@@ -1142,9 +1159,8 @@
       (message! state "~a cannot run at a prompt" (command-name command))]
      [command
       (run-in-editor! state command '())]
-     [(and (eq? (prompt-kind (editor-prompt state)) 'text)
-           (or (insertable-char? key) (key-is? key "tab")))
-      (prompt-type! state (or (key-char key) #\tab))]
+     [(and (eq? (prompt-kind (editor-prompt state)) 'text) (typed-char key))
+      => (lambda (char) (prompt-type! state char))]
      [else #f])))                       ; ignore anything else
 
 (define (run-key-command! state command)
@@ -1197,10 +1213,10 @@
    ;; character, so that every shortcut the help lists works.
    [(command-table-key-ref editor-commands (editor-mode state) key)
     => (lambda (command) (run-key-command! state command))]
-   [(and (eq? (editor-mode state) MMAIN)
-         (or (insertable-char? key) (key-is? key "tab")))
-    (cmd-insert-char state (or (key-char key) #\tab))
-    (set-editor-last-command! state 'insert)]
+   [(and (eq? (editor-mode state) MMAIN) (typed-char key))
+    => (lambda (char)
+         (cmd-insert-char state char)
+         (set-editor-last-command! state 'insert))]
    [else
     (set-editor-typing-run! state #f)
     (unknown-key state key)

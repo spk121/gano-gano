@@ -388,8 +388,17 @@
 ;;; else is read up to its final byte and reported as the symbol 'unknown,
 ;;; so the following key is not garbled.
 
-;; Milliseconds to wait for the rest of an escape sequence
-(define escape-timeout-ms 50)
+;; Milliseconds to wait for the character after an ESC (or ESC [, ESC O)
+;; before taking it as the Escape key (or Alt+[, Alt+O).  Too short, and
+;; a key split by a slow connection becomes Escape and typed text; too
+;; long, and the Escape key is slow.  (vim waits 100, tmux 500.)
+(define escape-timeout-ms 150)
+
+;; Milliseconds to wait for the rest of a sequence once it has plainly
+;; begun (ESC [ and another character): it is no longer ambiguous, and
+;; a slow connection can split it, so wait long rather than type the
+;; rest of it into the text.
+(define sequence-timeout-ms 1000)
 
 (define (terminal-read-key)
   "Read one key from the current input port and return a key object.
@@ -414,10 +423,31 @@
      [(not next) (make-key #:symbol 'escape)]
      [(char=? next #\[) (parse-csi-sequence)]
      [(char=? next #\O) (parse-ss3-sequence)]
-     [(char=? next #\escape) (make-key #:symbol 'escape #:alt? #t)]
+     [(char=? next #\escape) (parse-escape-escape)]
      [(or (< (char->integer next) 32) (= (char->integer next) 127))
       (with-alt (parse-control-character next))]
      [else (make-key #:char next #:alt? #t)])))
+
+(define (parse-escape-escape)
+  "Parse what follows ESC ESC.  Terminals that send Alt as an ESC prefix
+   (rxvt, and others with Alt sending Escape) send Alt and a special key
+   as ESC and the key's own sequence: ESC ESC [ A is Alt+Up.  ESC ESC
+   alone, or before anything else, is Alt+Escape (what follows it is
+   left to be read as the next key)."
+  (let ([alt-escape (make-key #:symbol 'escape #:alt? #t)]
+        [next (read-char-within escape-timeout-ms)])
+    (define (sequence parse lone)
+      ;; PARSE gives LONE (Alt+[ or Alt+O) when nothing followed
+      (let ([key (parse)])
+        (cond
+         [(key-equivalent? key lone) (unread-char (key-char lone)) alt-escape]
+         [(eq? (key-symbol key) 'unknown) key]
+         [else (with-alt key)])))
+    (cond
+     [(not next) alt-escape]
+     [(char=? next #\[) (sequence parse-csi-sequence (make-key #:char #\[ #:alt? #t))]
+     [(char=? next #\O) (sequence parse-ss3-sequence (make-key #:char #\O #:alt? #t))]
+     [else (unread-char next) alt-escape])))
 
 (define (modified-key symbol modifier)
   "Key for SYMBOL with an xterm MODIFIER parameter (#f or 1 = none)"
@@ -438,12 +468,38 @@
     [else #f]))
 
 (define (letter-key ch)
-  "The key a final letter of a cursor or SS3 sequence stands for, or #f"
+  "The key a final letter of a cursor or SS3 sequence stands for, or #f.
+   E is the keypad's centre key (terminfo kbeg), taken as keypad 5."
   (case ch
     [(#\A) 'up] [(#\B) 'down] [(#\C) 'right] [(#\D) 'left]
-    [(#\H) 'home] [(#\F) 'end]
+    [(#\H) 'home] [(#\F) 'end] [(#\E) 'keypad-5]
     [(#\P) 'f1] [(#\Q) 'f2] [(#\R) 'f3] [(#\S) 'f4]
     [else #f]))
+
+(define (keypad-key ch)
+  "The keypad key ESC O CH stands for (xterm's application keypad: terminfo
+   ka1 ESC O w, ka3 ESC O y, kb2 ESC O u, kc1 ESC O q, kc3 ESC O s, and
+   the rest of the digits and operators), or #f"
+  (case ch
+    [(#\p) 'keypad-0] [(#\q) 'keypad-1] [(#\r) 'keypad-2] [(#\s) 'keypad-3]
+    [(#\t) 'keypad-4] [(#\u) 'keypad-5] [(#\v) 'keypad-6] [(#\w) 'keypad-7]
+    [(#\x) 'keypad-8] [(#\y) 'keypad-9]
+    [(#\j) 'keypad-multiply] [(#\k) 'keypad-plus] [(#\m) 'keypad-minus]
+    [(#\n) 'keypad-period] [(#\o) 'keypad-divide]
+    [else #f]))
+
+;; The input is taken to be a key whenever it has the form of one of
+;; xterm's key strings (terminfo): this program does not query the
+;; terminal, so no reply is expected that could look like a key.  So the
+;; parameters must be those of a key: none, or 1 and a modifier for a
+;; final letter (a cursor position report, ESC [ 3 ; 1 R, is no F3);
+;; a key number and at most a modifier for ~.
+(define (letter-key-params? params)
+  (or (equal? params '(#f))
+      (and (= (length params) 2) (eqv? (car params) 1) (exact-integer? (cadr params)))))
+
+(define (tilde-key-params? params)
+  (and (<= 1 (length params) 2) (every (lambda (p) (exact-integer? p)) params)))
 
 (define (parse-csi-sequence)
   "Parse what follows ESC [.  Reads parameter bytes up to and including
@@ -455,7 +511,7 @@
      [(not first) (make-key #:char #\[ #:alt? #t)]
      ;; Linux console F1-F5: ESC [ [ A..E
      [(char=? first #\[)
-      (let ([ch (read-char-within escape-timeout-ms)])
+      (let ([ch (read-char-within sequence-timeout-ms)])
         (case ch
           [(#\A) (make-key #:symbol 'f1)] [(#\B) (make-key #:symbol 'f2)]
           [(#\C) (make-key #:symbol 'f3)] [(#\D) (make-key #:symbol 'f4)]
@@ -465,7 +521,7 @@
       (let* ([body (let loop ([chars (list first)] [ch first])
                      (if (and ch (char<=? #\@ ch #\~))
                          (list->string (reverse chars))
-                         (let ([next (read-char-within escape-timeout-ms)])
+                         (let ([next (read-char-within sequence-timeout-ms)])
                            (if next
                                (loop (cons next chars) next)
                                (list->string (reverse chars))))))]
@@ -475,11 +531,11 @@
              [param (lambda (n) (and (> (length params) n) (list-ref params n)))])
         (cond
          [(not (char<=? #\@ final #\~)) (make-key #:symbol 'unknown)]  ; timed out
-         [(char=? final #\Z) (make-key #:symbol 'tab #:shift? #t)]
-         [(char=? final #\~)
-          (let ([symbol (tilde-key (param 0))])
-            (if symbol (modified-key symbol (param 1)) (make-key #:symbol 'unknown)))]
-         [(letter-key final) => (lambda (symbol) (modified-key symbol (param 1)))]
+         [(and (char=? final #\Z) (equal? params '(#f))) (make-key #:symbol 'tab #:shift? #t)]
+         [(and (char=? final #\~) (tilde-key-params? params) (tilde-key (param 0)))
+          => (lambda (symbol) (modified-key symbol (param 1)))]
+         [(and (letter-key final) (letter-key-params? params))
+          (modified-key (letter-key final) (param 1))]
          [else (make-key #:symbol 'unknown)]))])))
 
 (define (parse-ss3-sequence)
@@ -489,6 +545,7 @@
      [(not ch) (make-key #:char #\O #:alt? #t)]      ; it was Alt+O
      [(char=? ch #\M) (make-key #:symbol 'enter)]    ; keypad Enter
      [(letter-key ch) => (lambda (symbol) (make-key #:symbol symbol))]
+     [(keypad-key ch) => (lambda (symbol) (make-key #:symbol symbol))]
      [else (make-key #:symbol 'unknown)])))
 
 (define (parse-control-character ch)
@@ -496,7 +553,14 @@
   (let ([code (char->integer ch)])
     (cond
      [(= code 9) (make-key #:symbol 'tab)]
-     [(or (= code 10) (= code 13)) (make-key #:symbol 'enter)]
+     [(= code 13)
+      ;; A terminal in newline mode sends Return as CR LF, and pasted
+      ;; text can have CR LF line endings: an LF already waiting right
+      ;; after a CR is part of the same Enter.
+      (when (and (char-ready?) (eqv? (peek-char) #\newline))
+        (read-char))
+      (make-key #:symbol 'enter)]
+     [(= code 10) (make-key #:symbol 'enter)]
      [(or (= code 8) (= code 127)) (make-key #:symbol 'backspace)]
      [(= code 27) (make-key #:symbol 'escape)]
      ;; ^A .. ^Z
