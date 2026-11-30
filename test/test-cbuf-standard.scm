@@ -766,4 +766,24 @@
     (test-equal "extending the selection from a space takes just the space" " "
                 (cbuf-get-region-text cbuf))))
 
+(test-group "indenting or commenting a region leaves blank lines alone"
+  (let ([b (make-cbuf #:initial-text "aa\n\n  \nbb" #:tab-size 2)])
+    (cbuf-set-mark! b) (cbuf-end-of-buffer! b)
+    (cbuf-indent-region! b)
+    (test-equal "indent: no whitespace added to empty or blank lines" '("  aa" "" "  " "  bb")
+                (cbuf-text b)))
+  (let ([b (make-cbuf #:initial-text "aa\n\nbb")])
+    (cbuf-set-mark! b) (cbuf-end-of-buffer! b)
+    (cbuf-comment-region! b)
+    (test-equal "comment: likewise"
+                (list (string-append (cbuf-get-comment-string) " aa") ""
+                      (string-append (cbuf-get-comment-string) " bb"))
+                (cbuf-text b))
+    (cbuf-set-mark! b) (cbuf-beginning-of-buffer! b)
+    (cbuf-uncomment-region! b)
+    (test-equal "and uncommenting gives the text back" '("aa" "" "bb") (cbuf-text b)))
+  (let ([b (make-cbuf #:initial-text "" #:tab-size 2)])
+    (cbuf-indent-line! b)
+    (test-equal "indenting the one empty line, by itself, still indents it" "  " (cbuf-text-cur b))))
+
 (test-end "cbuf-standard")

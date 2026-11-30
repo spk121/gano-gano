@@ -633,10 +633,15 @@
           (proc line)
           (loop (+ line 1)))))))
 
+(define (blank-line? cbuf)
+  "Is the current line empty or only whitespace?"
+  (string-every char-whitespace? (cbuf-text-cur cbuf)))
+
 (define* (cbuf-comment-region! cbuf #:key (undo? #t))
-  "Comment out each line of the selection"
+  "Comment out each line of the selection, leaving blank lines alone
+   (rather than giving them trailing whitespace)"
   (for-each-region-line! cbuf undo?
-    (lambda (line) (cbuf-comment-line! cbuf #:undo? #f))))
+    (lambda (line) (unless (blank-line? cbuf) (cbuf-comment-line! cbuf #:undo? #f)))))
 
 (define* (cbuf-uncomment-region! cbuf #:key (undo? #t))
   "Remove a leading comment string (and one following space) from each
@@ -716,9 +721,10 @@
   (insert-at-line-start! cbuf (make-string (cbuf-tab-size cbuf) #\space) undo?))
 
 (define* (cbuf-indent-region! cbuf #:key (undo? #t))
-  "Indent each line of the selection"
+  "Indent each line of the selection, leaving blank lines alone (rather
+   than giving them trailing whitespace)"
   (for-each-region-line! cbuf undo?
-    (lambda (line) (cbuf-indent-line! cbuf #:undo? #f))))
+    (lambda (line) (unless (blank-line? cbuf) (cbuf-indent-line! cbuf #:undo? #f)))))
 
 (define* (cbuf-outdent-line! cbuf #:key (undo? #t))
   "Remove one level of indentation: a leading tab, or up to one tab size
