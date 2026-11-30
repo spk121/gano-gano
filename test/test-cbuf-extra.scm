@@ -680,3 +680,19 @@
     (test-equal "in turn" 4 (cbuf-line-cur cbuf))))
 
 (test-end "cbuf-extra-paragraph-forward")
+
+(test-begin "cbuf-extra-paragraph-last")
+
+(test-group "forward paragraph after the last paragraph"
+  (define (forward-from text line)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-y! cbuf line)
+      (cbuf-forward-paragraph! cbuf)
+      (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+  (test-equal "from the last paragraph's first line, to the end of the buffer" '(3 2)
+              (forward-from "a\n\nb1\nb2" 2))
+  (test-equal "from a blank line after the last paragraph too" '(3 1)
+              (forward-from "a\n\nb\n \n" 3))
+  (test-equal "from the last line, as before" '(3 2) (forward-from "a\n\nb1\nb2" 3)))
+
+(test-end "cbuf-extra-paragraph-last")

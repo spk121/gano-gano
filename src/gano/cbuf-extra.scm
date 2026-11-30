@@ -1747,7 +1747,8 @@
       [else start-line])))
 
 (define (cbuf-forward-paragraph! cbuf)
-  "Move cursor to the beginning of the next paragraph.
+  "Move cursor to the beginning of the next paragraph, or to the end of
+   the buffer if there is none.
    A paragraph is one or more consecutive non-blank lines.
    Paragraphs are separated by blank lines (lines with only whitespace)."
   (let* ([current-line (cbuf-line-cur cbuf)]
@@ -1755,8 +1756,8 @@
          [target-line (cbuf-find-paragraph-boundary cbuf 'forward)])
     
     (cond
-     ;; Already at or past end of buffer
-     [(>= current-line (- line-count 1))
+     ;; Already on the last line, or no paragraph after this one
+     [(or (>= current-line (- line-count 1)) (>= target-line line-count))
       (cbuf-end-of-buffer! cbuf)]
      
      ;; Move to target line
