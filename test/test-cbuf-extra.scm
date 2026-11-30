@@ -448,14 +448,20 @@
     (test-equal "cursor follows its line" '(1 1) (pos b))
     (test-assert "mark cleared" (not (cbuf-mark-set? b))))
   (let ([b (buf "x\nx\na")])
-    (goto! b 1 0) (cbuf-set-mark! b) (goto! b 2 0)
+    (goto! b 1 0) (cbuf-set-mark! b) (goto! b 2 1)
     (cbuf-sort-lines-in-region! b)
     (test-equal "only the selected lines" '("x" "a" "x") (cbuf-text b))
-    (test-equal "cursor finds its own line among equal ones" '(1 0) (pos b))))
+    (test-equal "cursor finds its own line among equal ones" '(1 1) (pos b)))
+  (let ([b (buf "c\nb\na")])
+    (goto! b 0 0) (cbuf-set-mark! b) (goto! b 2 0)
+    (cbuf-sort-lines-in-region! b)
+    (test-equal "a selection ending at the start of a line leaves that line out"
+                '("b" "c" "a") (cbuf-text b))
+    (test-equal "and the cursor where it was" '(2 0) (pos b))))
 
 (test-group "alignment"
   (let ([b (buf "\t a\nb\n    c")])
-    (select! b 0 0 2 0)
+    (select! b 0 0 2 5)
     (cbuf-align-indents-in-region! b)
     (test-equal "every line gets the first line's indentation" '("\t a" "\t b" "\t c") (cbuf-text b)))
   (let ([b (buf "a\n\nb")])
@@ -657,3 +663,57 @@
                 (cbuf-sgr-list-cur cbuf))))
 
 (test-end "cbuf-extra-normalization")
+
+(test-begin "cbuf-extra-paragraph-forward")
+
+(test-group "forward paragraph from a blank line"
+  (define (forward-from text line)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-y! cbuf line)
+      (cbuf-forward-paragraph! cbuf)
+      (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+  (test-equal "from a blank line, to the paragraph after it" '(2 0)
+              (forward-from "a\n\nb1\nb2\n\nc" 1))
+  (test-equal "from a whitespace-only line too" '(2 0)
+              (forward-from "a\n \t\nb1\nb2\n\nc" 1))
+  (test-equal "from blank lines at the top" '(2 0) (forward-from "\n\nb\n\nc" 0))
+  (test-equal "from a paragraph, to the next one, as before" '(5 0)
+              (forward-from "a\n\nb1\nb2\n\nc" 2))
+  (let ([cbuf (make-cbuf #:initial-text "a\n\nb\n\nc")])
+    (cbuf-forward-paragraph! cbuf)
+    (test-equal "pressing again from where it stops visits every paragraph" 2 (cbuf-line-cur cbuf))
+    (cbuf-forward-paragraph! cbuf)
+    (test-equal "in turn" 4 (cbuf-line-cur cbuf))))
+
+(test-end "cbuf-extra-paragraph-forward")
+
+(test-begin "cbuf-extra-paragraph-last")
+
+(test-group "forward paragraph after the last paragraph"
+  (define (forward-from text line)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-y! cbuf line)
+      (cbuf-forward-paragraph! cbuf)
+      (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+  (test-equal "from the last paragraph's first line, to the end of the buffer" '(3 2)
+              (forward-from "a\n\nb1\nb2" 2))
+  (test-equal "from a blank line after the last paragraph too" '(3 1)
+              (forward-from "a\n\nb\n \n" 3))
+  (test-equal "from the last line, as before" '(3 2) (forward-from "a\n\nb1\nb2" 3)))
+
+(test-end "cbuf-extra-paragraph-last")
+
+(test-begin "cbuf-extra-titlecase")
+
+(test-group "capitalize and title case regions differ only for title-case letters"
+  (define (region-op op text)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-mark! cbuf) (cbuf-end-of-line! cbuf)
+      (op cbuf)
+      (cbuf-text-cur cbuf)))
+  (test-equal "capitalize" "Ǆemal Hello" (region-op cbuf-capitalize-region! "ǆemal hELLO"))
+  (test-equal "title case" "ǅemal Hello" (region-op cbuf-titlecase-region! "ǆemal hELLO"))
+  (test-equal "the same for ordinary text" (region-op cbuf-capitalize-region! "foo-bar o'neil x")
+              (region-op cbuf-titlecase-region! "foo-bar o'neil x")))
+
+(test-end "cbuf-extra-titlecase")

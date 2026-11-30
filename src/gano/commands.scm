@@ -701,7 +701,7 @@
                 `(,MMAIN "^K g n"))
 (buffer-command "prev-sent"   "Go to the start of this sentence" cbuf-backward-sentence!
                 `(,MMAIN "^K g p"))
-(buffer-command "next-para"   "Go to the end of the paragraph" cbuf-forward-paragraph!
+(buffer-command "next-para"   "Go to the start of the next paragraph" cbuf-forward-paragraph!
                 `(,MMAIN "C-down" "A-)"))
 (buffer-command "prev-para"   "Go to the start of the paragraph" cbuf-backward-paragraph!
                 `(,MMAIN "C-up" "A-("))

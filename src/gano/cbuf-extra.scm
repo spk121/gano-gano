@@ -219,8 +219,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       
@@ -298,8 +298,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)]
            [tab-size (cbuf-tab-size cbuf)])
@@ -347,8 +347,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       (cbuf-save-line-range-undo! cbuf start-line end-line undo?)
@@ -402,8 +402,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       
@@ -465,8 +465,12 @@
    Returns the new line number where the original line content is now located."
   ;; Sorting moves the same (immutable) metrics records, so find the
   ;; cursor's line by identity; equal-looking lines can't be confused.
-  (let ([original-line-metrics (list-ref original-metrics (- original-line start-line))])
-    (+ start-line (list-index (lambda (m) (eq? m original-line-metrics)) sorted-metrics))))
+  ;; (A cursor outside the sorted lines, as at the start of the line after
+  ;; a selection ending there, stays where it is.)
+  (if (not (< -1 (- original-line start-line) (length original-metrics)))
+      original-line
+      (let ([original-line-metrics (list-ref original-metrics (- original-line start-line))])
+        (+ start-line (list-index (lambda (m) (eq? m original-line-metrics)) sorted-metrics)))))
 
 (define (cbuf-metrics-equal? metrics1 metrics2)
   "Check if two text-metrics objects represent the same content.
@@ -486,8 +490,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       
@@ -836,16 +840,16 @@
 (define* (cbuf-tabify-lines-in-selected-region! cbuf #:key (undo? #t))
   "Tabify the lines touched by the selection, then clear the selection"
   (when (cbuf-mark-set? cbuf)
-    (let ([start-line (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))]
-          [end-line (max (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))])
+    (let ([start-line (car (cbuf-region-line-range cbuf))]
+          [end-line (cdr (cbuf-region-line-range cbuf))])
       (convert-lines! cbuf start-line end-line (tabify-converter cbuf) undo?)
       (cbuf-clear-mark! cbuf))))
 
 (define* (cbuf-untabify-lines-in-selected-region! cbuf #:key (undo? #t))
   "Untabify the lines touched by the selection, then clear the selection"
   (when (cbuf-mark-set? cbuf)
-    (let ([start-line (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))]
-          [end-line (max (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))])
+    (let ([start-line (car (cbuf-region-line-range cbuf))]
+          [end-line (cdr (cbuf-region-line-range cbuf))])
       (convert-lines! cbuf start-line end-line (untabify-converter cbuf) undo?)
       (cbuf-clear-mark! cbuf))))
 
@@ -931,33 +935,10 @@
         (cbuf-replace-region-with-case-conversion! cbuf titlecased-text undo?)))))
 
 (define (cbuf-string-titlecase text)
-  "Convert string to title case - capitalize first letter of each word.
-   More sophisticated than string-titlecase - handles contractions and punctuation correctly."
-  (if (string-null? text)
-      text
-      (let* ([text-len (string-length text)]
-             [result-chars '()]
-             [at-word-start? #t])  ; Start of string is considered word start
-        
-        (let loop ([i 0])
-          (if (>= i text-len)
-              (string-from-chars (reverse result-chars))
-              (let ([ch (string-ref text i)])
-                (cond
-                 ;; Word character
-                 [(not (char-word-delimiter? ch))
-                  (let ([converted-ch (if at-word-start?
-                                         (char-upcase ch)
-                                         (char-downcase ch))])
-                    (set! result-chars (cons converted-ch result-chars))
-                    (set! at-word-start? #f)
-                    (loop (+ i 1)))]
-                 
-                 ;; Delimiter character (whitespace, punctuation)
-                 [else
-                  (set! result-chars (cons ch result-chars))
-                  (set! at-word-start? #t)  ; Next letter will be word start
-                  (loop (+ i 1))])))))))
+  "TEXT in title case: the first letter of each word in its Unicode
+   title-case form, the rest lower case.  This differs from capitalizing
+   only for the few characters with a distinct title-case form."
+  (string-case-words text char-titlecase))
 
 (define (cbuf-replace-region-with-case-conversion! cbuf new-text undo?)
   "Replace selected region with case-converted text, preserving SGR formatting.
@@ -1626,10 +1607,14 @@
     
     (case direction
       [(forward)
-       ;; Find end of current paragraph, then beginning of next
-       (let* ([para-end (cbuf-find-paragraph-end cbuf current-line)]
-              [next-para-start (cbuf-find-next-paragraph-start cbuf para-end)])
-         next-para-start)]
+       ;; Find end of current paragraph, then beginning of next.  From a
+       ;; blank line, the next paragraph is the one after the blank
+       ;; lines (cbuf-find-paragraph-end would go past it).
+       (if (cbuf-line-blank? cbuf current-line)
+           (cbuf-find-next-paragraph-start cbuf current-line)
+           (let* ([para-end (cbuf-find-paragraph-end cbuf current-line)]
+                  [next-para-start (cbuf-find-next-paragraph-start cbuf para-end)])
+             next-para-start))]
       
       [(backward)  
        ;; Find beginning of current paragraph, then end of previous
@@ -1743,7 +1728,8 @@
       [else start-line])))
 
 (define (cbuf-forward-paragraph! cbuf)
-  "Move cursor to the beginning of the next paragraph.
+  "Move cursor to the beginning of the next paragraph, or to the end of
+   the buffer if there is none.
    A paragraph is one or more consecutive non-blank lines.
    Paragraphs are separated by blank lines (lines with only whitespace)."
   (let* ([current-line (cbuf-line-cur cbuf)]
@@ -1751,8 +1737,8 @@
          [target-line (cbuf-find-paragraph-boundary cbuf 'forward)])
     
     (cond
-     ;; Already at or past end of buffer
-     [(>= current-line (- line-count 1))
+     ;; Already on the last line, or no paragraph after this one
+     [(or (>= current-line (- line-count 1)) (>= target-line line-count))
       (cbuf-end-of-buffer! cbuf)]
      
      ;; Move to target line

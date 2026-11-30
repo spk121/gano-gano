@@ -1552,6 +1552,13 @@
     (test-equal "and is reported" "Unknown key: C-kp5" (editor-status-message st))
     (delete-file (editor-filename st))))
 
+(test-group "a selection down to the start of a line leaves that line out"
+  (let ([st (open-editor "aa\nbb\ncc\n")])
+    (type! st '(alt . #\a) 'down 'down '(ctrl . #\k) "i" "i")
+    (test-equal "marking from the start of a line and going down two lines indents two"
+                "        aa\n        bb\ncc\n" (buffer-text st))
+    (delete-file (editor-filename st))))
+
 (define (help-screen-lines)
   "The lines of the help screen"
   (let ([st (open-editor "x\n" #:width 100 #:height 300)])
@@ -1717,7 +1724,7 @@
 
 (test-group "^K i: indenting and commenting the region"
   (let ([st (open-editor "a\nb\n")])
-    (type! st '(alt . #\a) 'down '(ctrl . #\k) "i" "i")
+    (type! st '(alt . #\a) 'down 'end '(ctrl . #\k) "i" "i")
     (test-equal "^K i i indents the region's lines" "        a\n        b\n" (buffer-text st))
     (type! st '(alt . #\a) 'up '(ctrl . #\k) "i" "o")
     (test-equal "^K i o outdents them" "a\nb\n" (buffer-text st))

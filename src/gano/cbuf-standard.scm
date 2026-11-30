@@ -79,6 +79,7 @@
     ;; Indentation
     cbuf-indent-line!
     cbuf-indent-region!
+    cbuf-region-line-range
     cbuf-outdent-line!
     cbuf-outdent-region!
     cbuf-newline-and-indent!
@@ -261,7 +262,13 @@
    word of a line, to the start of the next line."
   (let* ([text (cbuf-text-cur cbuf)]
          [current-index (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf))]
-         [end-index (find-word-end-forward text current-index char-word-delimiter?)]
+         ;; From a word, skip to its end first; from a delimiter, the next
+         ;; word is the one after the delimiters (find-word-end-forward
+         ;; would skip that one too)
+         [end-index (if (and (< current-index (string-length text))
+                             (char-word-delimiter? (string-ref text current-index)))
+                        current-index
+                        (find-word-end-forward text current-index char-word-delimiter?))]
          [next-word-index (skip-delimiters-forward text end-index)])
     (if (< next-word-index (string-length text))
         (cbuf-set-x! cbuf (cbuf-x-index->x-data cbuf next-word-index) 'data)
@@ -602,15 +609,23 @@
   "Insert the comment string and a space at the start of the line"
   (insert-at-line-start! cbuf (comment-prefix) undo?))
 
-(define (region-lines cbuf)
-  (cons (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))
-        (max (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))))
+(define (cbuf-region-line-range cbuf)
+  "The lines the selection covers, as (first . last).  A selection that
+   ends at the very start of a later line (as one made by going down
+   from the start of a line does) does not cover that line, as in nano
+   and emacs: it is not highlighted, and is not changed."
+  (let* ([ml (cbuf-mark-line cbuf)] [mx (cbuf-mark-x-data cbuf)]
+         [cl (cbuf-line-cur cbuf)] [cx (cbuf-x-data cbuf)]
+         [first (min ml cl)]
+         [last (max ml cl)]
+         [end-x (cond [(= ml cl) (max mx cx)] [(> ml cl) mx] [else cx])])
+    (cons first (if (and (> last first) (= end-x 0)) (- last 1) last))))
 
 (define (for-each-region-line! cbuf undo? proc)
   "Run PROC on each line of the selection, as one undo step"
   (when (cbuf-mark-set? cbuf)
-    (let ([start-line (car (region-lines cbuf))]
-          [end-line (cdr (region-lines cbuf))])
+    (let ([start-line (car (cbuf-region-line-range cbuf))]
+          [end-line (cdr (cbuf-region-line-range cbuf))])
       (save-line-range-undo! cbuf start-line end-line undo?)
       (let loop ([line start-line])
         (when (<= line end-line)
@@ -618,10 +633,15 @@
           (proc line)
           (loop (+ line 1)))))))
 
+(define (blank-line? cbuf)
+  "Is the current line empty or only whitespace?"
+  (string-every char-whitespace? (cbuf-text-cur cbuf)))
+
 (define* (cbuf-comment-region! cbuf #:key (undo? #t))
-  "Comment out each line of the selection"
+  "Comment out each line of the selection, leaving blank lines alone
+   (rather than giving them trailing whitespace)"
   (for-each-region-line! cbuf undo?
-    (lambda (line) (cbuf-comment-line! cbuf #:undo? #f))))
+    (lambda (line) (unless (blank-line? cbuf) (cbuf-comment-line! cbuf #:undo? #f)))))
 
 (define* (cbuf-uncomment-region! cbuf #:key (undo? #t))
   "Remove a leading comment string (and one following space) from each
@@ -701,9 +721,10 @@
   (insert-at-line-start! cbuf (make-string (cbuf-tab-size cbuf) #\space) undo?))
 
 (define* (cbuf-indent-region! cbuf #:key (undo? #t))
-  "Indent each line of the selection"
+  "Indent each line of the selection, leaving blank lines alone (rather
+   than giving them trailing whitespace)"
   (for-each-region-line! cbuf undo?
-    (lambda (line) (cbuf-indent-line! cbuf #:undo? #f))))
+    (lambda (line) (unless (blank-line? cbuf) (cbuf-indent-line! cbuf #:undo? #f)))))
 
 (define* (cbuf-outdent-line! cbuf #:key (undo? #t))
   "Remove one level of indentation: a leading tab, or up to one tab size
@@ -748,8 +769,9 @@
   (replace-region! cbuf string-downcase undo?))
 
 (define* (cbuf-capitalize-region! cbuf #:key (undo? #t))
-  "Capitalize each word of the selection"
-  (replace-region! cbuf string-titlecase undo?))
+  "Capitalize each word of the selection: its first letter upper case,
+   the rest lower case.  (titlecase uses title-case first letters.)"
+  (replace-region! cbuf (lambda (text) (string-case-words text char-upcase)) undo?))
 
 (define* (cbuf-trim-whitespace! cbuf #:key (undo? #t))
   "Remove leading and trailing whitespace from the selection"
