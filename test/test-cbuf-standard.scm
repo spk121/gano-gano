@@ -730,4 +730,28 @@
                  (cbuf-search-replace! cbuf "k" "Q" #:case-insensitive? #t))
     (test-equal "with the replacement" "xQ" (cbuf-text-cur cbuf))))
 
+(test-group "forward word from a space or punctuation"
+  (define (forward-from text x)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-x! cbuf x 'data)
+      (cbuf-forward-word! cbuf)
+      (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+  (test-equal "from a space, to the next word" '(0 4) (forward-from "one two three" 3))
+  (test-equal "from leading spaces, to the first word" '(0 2) (forward-from "  x y" 0))
+  (test-equal "from punctuation, to the word after it" '(0 1) (forward-from ".one" 0))
+  (test-equal "from inside a word, to the next one" '(0 4) (forward-from "one two three" 1))
+  (test-equal "from the start of a word, to the next one" '(0 8) (forward-from "one two three" 4))
+  (let ([cbuf (make-cbuf #:initial-text "one\n  two three")])
+    (cbuf-forward-word! cbuf)
+    (test-equal "the last word of a line goes to the next line's start" '(1 0)
+                (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf)))
+    (cbuf-forward-word! cbuf)
+    (test-equal "and from there to its first word, not past it" '(1 2)
+                (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+  (let ([cbuf (make-cbuf #:initial-text "one two three")])
+    (cbuf-set-x! cbuf 3 'data)
+    (cbuf-extend-selection-forward-word! cbuf)
+    (test-equal "extending the selection from a space takes just the space" " "
+                (cbuf-get-region-text cbuf))))
+
 (test-end "cbuf-standard")

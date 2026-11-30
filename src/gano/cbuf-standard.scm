@@ -261,7 +261,13 @@
    word of a line, to the start of the next line."
   (let* ([text (cbuf-text-cur cbuf)]
          [current-index (cbuf-x-data->x-index cbuf (cbuf-x-data cbuf))]
-         [end-index (find-word-end-forward text current-index char-word-delimiter?)]
+         ;; From a word, skip to its end first; from a delimiter, the next
+         ;; word is the one after the delimiters (find-word-end-forward
+         ;; would skip that one too)
+         [end-index (if (and (< current-index (string-length text))
+                             (char-word-delimiter? (string-ref text current-index)))
+                        current-index
+                        (find-word-end-forward text current-index char-word-delimiter?))]
          [next-word-index (skip-delimiters-forward text end-index)])
     (if (< next-word-index (string-length text))
         (cbuf-set-x! cbuf (cbuf-x-index->x-data cbuf next-word-index) 'data)
