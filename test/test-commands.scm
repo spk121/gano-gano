@@ -775,4 +775,11 @@
 (test-group "^K e: entering text"
   (check-group "^K e" '(("t" "insert-text") ("a" "set-text") ("s" "tab"))))
 
+(test-group "the help says what the paragraph commands do"
+  (let ([b (buf "a\n\nb")])
+    (run "next-para" b)
+    (test-equal "next-para goes to the start of the next paragraph" '(2 . 0) (pos b))
+    (test-equal "as its help says" "Go to the start of the next paragraph"
+                (command-help (std "next-para")))))
+
 (test-end "commands")
