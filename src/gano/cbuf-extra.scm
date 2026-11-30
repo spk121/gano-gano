@@ -1626,10 +1626,14 @@
     
     (case direction
       [(forward)
-       ;; Find end of current paragraph, then beginning of next
-       (let* ([para-end (cbuf-find-paragraph-end cbuf current-line)]
-              [next-para-start (cbuf-find-next-paragraph-start cbuf para-end)])
-         next-para-start)]
+       ;; Find end of current paragraph, then beginning of next.  From a
+       ;; blank line, the next paragraph is the one after the blank
+       ;; lines (cbuf-find-paragraph-end would go past it).
+       (if (cbuf-line-blank? cbuf current-line)
+           (cbuf-find-next-paragraph-start cbuf current-line)
+           (let* ([para-end (cbuf-find-paragraph-end cbuf current-line)]
+                  [next-para-start (cbuf-find-next-paragraph-start cbuf para-end)])
+             next-para-start))]
       
       [(backward)  
        ;; Find beginning of current paragraph, then end of previous

@@ -657,3 +657,26 @@
                 (cbuf-sgr-list-cur cbuf))))
 
 (test-end "cbuf-extra-normalization")
+
+(test-begin "cbuf-extra-paragraph-forward")
+
+(test-group "forward paragraph from a blank line"
+  (define (forward-from text line)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-y! cbuf line)
+      (cbuf-forward-paragraph! cbuf)
+      (list (cbuf-line-cur cbuf) (cbuf-x-data cbuf))))
+  (test-equal "from a blank line, to the paragraph after it" '(2 0)
+              (forward-from "a\n\nb1\nb2\n\nc" 1))
+  (test-equal "from a whitespace-only line too" '(2 0)
+              (forward-from "a\n \t\nb1\nb2\n\nc" 1))
+  (test-equal "from blank lines at the top" '(2 0) (forward-from "\n\nb\n\nc" 0))
+  (test-equal "from a paragraph, to the next one, as before" '(5 0)
+              (forward-from "a\n\nb1\nb2\n\nc" 2))
+  (let ([cbuf (make-cbuf #:initial-text "a\n\nb\n\nc")])
+    (cbuf-forward-paragraph! cbuf)
+    (test-equal "pressing again from where it stops visits every paragraph" 2 (cbuf-line-cur cbuf))
+    (cbuf-forward-paragraph! cbuf)
+    (test-equal "in turn" 4 (cbuf-line-cur cbuf))))
+
+(test-end "cbuf-extra-paragraph-forward")
