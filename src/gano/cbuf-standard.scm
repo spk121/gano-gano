@@ -769,8 +769,9 @@
   (replace-region! cbuf string-downcase undo?))
 
 (define* (cbuf-capitalize-region! cbuf #:key (undo? #t))
-  "Capitalize each word of the selection"
-  (replace-region! cbuf string-titlecase undo?))
+  "Capitalize each word of the selection: its first letter upper case,
+   the rest lower case.  (titlecase uses title-case first letters.)"
+  (replace-region! cbuf (lambda (text) (string-case-words text char-upcase)) undo?))
 
 (define* (cbuf-trim-whitespace! cbuf #:key (undo? #t))
   "Remove leading and trailing whitespace from the selection"

@@ -935,33 +935,10 @@
         (cbuf-replace-region-with-case-conversion! cbuf titlecased-text undo?)))))
 
 (define (cbuf-string-titlecase text)
-  "Convert string to title case - capitalize first letter of each word.
-   More sophisticated than string-titlecase - handles contractions and punctuation correctly."
-  (if (string-null? text)
-      text
-      (let* ([text-len (string-length text)]
-             [result-chars '()]
-             [at-word-start? #t])  ; Start of string is considered word start
-        
-        (let loop ([i 0])
-          (if (>= i text-len)
-              (string-from-chars (reverse result-chars))
-              (let ([ch (string-ref text i)])
-                (cond
-                 ;; Word character
-                 [(not (char-word-delimiter? ch))
-                  (let ([converted-ch (if at-word-start?
-                                         (char-upcase ch)
-                                         (char-downcase ch))])
-                    (set! result-chars (cons converted-ch result-chars))
-                    (set! at-word-start? #f)
-                    (loop (+ i 1)))]
-                 
-                 ;; Delimiter character (whitespace, punctuation)
-                 [else
-                  (set! result-chars (cons ch result-chars))
-                  (set! at-word-start? #t)  ; Next letter will be word start
-                  (loop (+ i 1))])))))))
+  "TEXT in title case: the first letter of each word in its Unicode
+   title-case form, the rest lower case.  This differs from capitalizing
+   only for the few characters with a distinct title-case form."
+  (string-case-words text char-titlecase))
 
 (define (cbuf-replace-region-with-case-conversion! cbuf new-text undo?)
   "Replace selected region with case-converted text, preserving SGR formatting.

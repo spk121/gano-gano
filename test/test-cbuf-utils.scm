@@ -1553,6 +1553,20 @@
      ("xς" "σ" 1) ("xΣ" "ς" 1)                  ; final sigma is a sigma
      ("abc" "B" 1) ("abÉ" "é" 2))))
 
+(test-group "capitalizing and title case"
+  (test-equal "capitalize: first letters upper case, the rest lower" "Hello World O'Neil"
+              (string-case-words "hello wORLD o'neil" char-upcase))
+  (test-equal "title case is the same for ordinary letters" "Hello World O'Neil"
+              (string-case-words "hello wORLD o'neil" char-titlecase))
+  (for-each
+   (lambda (case)
+     (let ([word (car case)] [upper (cadr case)] [title (caddr case)])
+       (test-equal (format #f "~s capitalized" word) upper (string-case-words word char-upcase))
+       (test-equal (format #f "~s in title case" word) title (string-case-words word char-titlecase))))
+   ;; the digraphs dz with caron, lj, nj, dz: lower, upper and title forms
+   '(("ǆemal" "Ǆemal" "ǅemal") ("ǉubav" "Ǉubav" "ǈubav")
+     ("ǌegos" "Ǌegos" "ǋegos") ("ǳivo" "Ǳivo" "ǲivo"))))
+
 (test-end "cbuf-utils")
 
 ;;; Print summary if running interactively

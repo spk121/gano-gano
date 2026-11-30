@@ -702,3 +702,18 @@
   (test-equal "from the last line, as before" '(3 2) (forward-from "a\n\nb1\nb2" 3)))
 
 (test-end "cbuf-extra-paragraph-last")
+
+(test-begin "cbuf-extra-titlecase")
+
+(test-group "capitalize and title case regions differ only for title-case letters"
+  (define (region-op op text)
+    (let ([cbuf (make-cbuf #:initial-text text)])
+      (cbuf-set-mark! cbuf) (cbuf-end-of-line! cbuf)
+      (op cbuf)
+      (cbuf-text-cur cbuf)))
+  (test-equal "capitalize" "Ǆemal Hello" (region-op cbuf-capitalize-region! "ǆemal hELLO"))
+  (test-equal "title case" "ǅemal Hello" (region-op cbuf-titlecase-region! "ǆemal hELLO"))
+  (test-equal "the same for ordinary text" (region-op cbuf-capitalize-region! "foo-bar o'neil x")
+              (region-op cbuf-titlecase-region! "foo-bar o'neil x")))
+
+(test-end "cbuf-extra-titlecase")

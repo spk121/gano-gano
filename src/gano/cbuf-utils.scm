@@ -42,6 +42,7 @@
     is-whole-word-match?
     find-pattern-in-text
     fold-case
+    string-case-words
     find-pattern-in-text-detailed
     find-all-pattern-matches
     find-all-regex-matches
@@ -406,6 +407,23 @@ skip to the previous word first."
   (and (grapheme-boundary? text start)
        (grapheme-boundary? text end)
        (or (not whole-word?) (is-whole-word-match? text start end))))
+
+(define (string-case-words text first)
+  "TEXT with the first letter of each word passed through FIRST and the
+   other letters made lower case.  Words are bounded by word delimiters
+   (see char-word-delimiter?), so \"o'neil\" gives \"O'Neil\".  With
+   char-upcase this capitalizes; with char-titlecase it gives title
+   case, which differs only for the few characters with a distinct
+   title-case form, such as the digraph U+01C6 (U+01C4 upper, U+01C5
+   title)."
+  (let loop ([chars (string->list text)] [word-start? #t] [acc '()])
+    (cond
+     [(null? chars) (list->string (reverse acc))]
+     [(char-word-delimiter? (car chars))
+      (loop (cdr chars) #t (cons (car chars) acc))]
+     [else
+      (loop (cdr chars) #f
+            (cons (if word-start? (first (car chars)) (char-downcase (car chars))) acc))])))
 
 (define (fold-case str)
   "STR with each character case-folded (Unicode simple case folding), so
