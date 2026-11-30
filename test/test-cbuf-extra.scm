@@ -448,14 +448,20 @@
     (test-equal "cursor follows its line" '(1 1) (pos b))
     (test-assert "mark cleared" (not (cbuf-mark-set? b))))
   (let ([b (buf "x\nx\na")])
-    (goto! b 1 0) (cbuf-set-mark! b) (goto! b 2 0)
+    (goto! b 1 0) (cbuf-set-mark! b) (goto! b 2 1)
     (cbuf-sort-lines-in-region! b)
     (test-equal "only the selected lines" '("x" "a" "x") (cbuf-text b))
-    (test-equal "cursor finds its own line among equal ones" '(1 0) (pos b))))
+    (test-equal "cursor finds its own line among equal ones" '(1 1) (pos b)))
+  (let ([b (buf "c\nb\na")])
+    (goto! b 0 0) (cbuf-set-mark! b) (goto! b 2 0)
+    (cbuf-sort-lines-in-region! b)
+    (test-equal "a selection ending at the start of a line leaves that line out"
+                '("b" "c" "a") (cbuf-text b))
+    (test-equal "and the cursor where it was" '(2 0) (pos b))))
 
 (test-group "alignment"
   (let ([b (buf "\t a\nb\n    c")])
-    (select! b 0 0 2 0)
+    (select! b 0 0 2 5)
     (cbuf-align-indents-in-region! b)
     (test-equal "every line gets the first line's indentation" '("\t a" "\t b" "\t c") (cbuf-text b)))
   (let ([b (buf "a\n\nb")])

@@ -219,8 +219,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       
@@ -298,8 +298,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)]
            [tab-size (cbuf-tab-size cbuf)])
@@ -347,8 +347,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       (cbuf-save-line-range-undo! cbuf start-line end-line undo?)
@@ -402,8 +402,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       
@@ -465,8 +465,12 @@
    Returns the new line number where the original line content is now located."
   ;; Sorting moves the same (immutable) metrics records, so find the
   ;; cursor's line by identity; equal-looking lines can't be confused.
-  (let ([original-line-metrics (list-ref original-metrics (- original-line start-line))])
-    (+ start-line (list-index (lambda (m) (eq? m original-line-metrics)) sorted-metrics))))
+  ;; (A cursor outside the sorted lines, as at the start of the line after
+  ;; a selection ending there, stays where it is.)
+  (if (not (< -1 (- original-line start-line) (length original-metrics)))
+      original-line
+      (let ([original-line-metrics (list-ref original-metrics (- original-line start-line))])
+        (+ start-line (list-index (lambda (m) (eq? m original-line-metrics)) sorted-metrics)))))
 
 (define (cbuf-metrics-equal? metrics1 metrics2)
   "Check if two text-metrics objects represent the same content.
@@ -486,8 +490,8 @@
   (when (cbuf-mark-set? cbuf)
     (let* ([mark-line (cbuf-mark-line cbuf)]
            [cursor-line (cbuf-line-cur cbuf)]
-           [start-line (min mark-line cursor-line)]
-           [end-line (max mark-line cursor-line)]
+           [start-line (car (cbuf-region-line-range cbuf))]
+           [end-line (cdr (cbuf-region-line-range cbuf))]
            [original-cursor-line (cbuf-line-cur cbuf)]
            [original-cursor-x (cbuf-x-data cbuf)])
       
@@ -836,16 +840,16 @@
 (define* (cbuf-tabify-lines-in-selected-region! cbuf #:key (undo? #t))
   "Tabify the lines touched by the selection, then clear the selection"
   (when (cbuf-mark-set? cbuf)
-    (let ([start-line (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))]
-          [end-line (max (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))])
+    (let ([start-line (car (cbuf-region-line-range cbuf))]
+          [end-line (cdr (cbuf-region-line-range cbuf))])
       (convert-lines! cbuf start-line end-line (tabify-converter cbuf) undo?)
       (cbuf-clear-mark! cbuf))))
 
 (define* (cbuf-untabify-lines-in-selected-region! cbuf #:key (undo? #t))
   "Untabify the lines touched by the selection, then clear the selection"
   (when (cbuf-mark-set? cbuf)
-    (let ([start-line (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))]
-          [end-line (max (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))])
+    (let ([start-line (car (cbuf-region-line-range cbuf))]
+          [end-line (cdr (cbuf-region-line-range cbuf))])
       (convert-lines! cbuf start-line end-line (untabify-converter cbuf) undo?)
       (cbuf-clear-mark! cbuf))))
 

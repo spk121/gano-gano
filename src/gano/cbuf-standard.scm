@@ -79,6 +79,7 @@
     ;; Indentation
     cbuf-indent-line!
     cbuf-indent-region!
+    cbuf-region-line-range
     cbuf-outdent-line!
     cbuf-outdent-region!
     cbuf-newline-and-indent!
@@ -608,15 +609,23 @@
   "Insert the comment string and a space at the start of the line"
   (insert-at-line-start! cbuf (comment-prefix) undo?))
 
-(define (region-lines cbuf)
-  (cons (min (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))
-        (max (cbuf-mark-line cbuf) (cbuf-line-cur cbuf))))
+(define (cbuf-region-line-range cbuf)
+  "The lines the selection covers, as (first . last).  A selection that
+   ends at the very start of a later line (as one made by going down
+   from the start of a line does) does not cover that line, as in nano
+   and emacs: it is not highlighted, and is not changed."
+  (let* ([ml (cbuf-mark-line cbuf)] [mx (cbuf-mark-x-data cbuf)]
+         [cl (cbuf-line-cur cbuf)] [cx (cbuf-x-data cbuf)]
+         [first (min ml cl)]
+         [last (max ml cl)]
+         [end-x (cond [(= ml cl) (max mx cx)] [(> ml cl) mx] [else cx])])
+    (cons first (if (and (> last first) (= end-x 0)) (- last 1) last))))
 
 (define (for-each-region-line! cbuf undo? proc)
   "Run PROC on each line of the selection, as one undo step"
   (when (cbuf-mark-set? cbuf)
-    (let ([start-line (car (region-lines cbuf))]
-          [end-line (cdr (region-lines cbuf))])
+    (let ([start-line (car (cbuf-region-line-range cbuf))]
+          [end-line (cdr (cbuf-region-line-range cbuf))])
       (save-line-range-undo! cbuf start-line end-line undo?)
       (let loop ([line start-line])
         (when (<= line end-line)
