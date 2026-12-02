@@ -4,8 +4,9 @@ gano - a simple console text editor written in GNU Guile
 Running
 -------
 
-Requires Guile 3.0.  gano runs from the source tree (there is no
-`make install` yet):
+Requires Guile 3.0.  gano runs from the source tree, or install it
+with `make install` (bin/gano goes to $(prefix)/bin, default /usr/local;
+the modules go where Guile looks for them, so it usually needs root):
 
     bin/gano [FILE]
     bin/gano --help | --version
@@ -16,6 +17,16 @@ compiles them into .cache/guile, which takes about 20 seconds.
 Files are read and written as UTF-8, keeping their line endings and
 whether they end with a newline.  A file that is not valid UTF-8 opens
 with its bad bytes shown as U+FFFD, and gano asks before saving over it.
+
+Docker
+------
+
+Each release tag also publishes a container image with Guile 3.0 and
+gano installed, starting a bash shell in /work.  Mount a directory there
+and run gano inside it:
+
+    docker run -it --rm -v "$PWD:/work" ghcr.io/spk121/gano-gano
+    gano myfile.txt
 
 Keys
 ----
@@ -60,7 +71,8 @@ from the Guile development package; set GUILE_PC for another).
 
     make                         # byte-compile into build/, with warnings
     make check                   # run all the test suites
-    make dist                    # gano-VERSION.tar.gz
+    make install                 # see Running; also make uninstall
+    make dist                    # gano-VERSION.tar.gz and .zip
     make distcheck               # build and check the tarball unpacked
     make clean
 
@@ -72,7 +84,9 @@ The suites can also be run directly:
 Layout
 ------
 
-    Makefile                build, check, dist
+    Makefile                build, check, install, dist
+    Dockerfile              container image with gano installed
+    .github/workflows/      release (tarball, zip, sha256) and Docker jobs
     bin/gano                launcher script
     src/gano/editor.scm     the editor: state, key handling, screen
     src/gano/commands.scm   command registry: names, help, modes, shortcuts
@@ -86,5 +100,6 @@ Layout
     src/gano/keys.scm       key objects
     src/gano/text-metrics.scm, char.scm, wcwidth.scm, ...
                             Unicode text measurement (left to right)
-    tools/                  the wcwidth table generator, compile cache helper
+    tools/                  the wcwidth table generator, compile cache
+                            helper, template for the installed gano
     attic/                  earlier experiments, kept for reference

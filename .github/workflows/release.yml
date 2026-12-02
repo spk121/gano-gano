@@ -1,0 +1,50 @@
+# Build the source tarball and zip, with SHA-256 sums, and attach them to
+# the GitHub release for a tag.  Runs when a tag on master is pushed, or
+# by hand (Actions > Release > Run workflow) for a tag that already exists.
+name: Release
+
+on:
+  push:
+    tags: ['*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (it must already exist)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Check that the tag is on master
+        run: git merge-base --is-ancestor HEAD origin/master
+
+      - name: Install Guile
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y guile-3.0 guile-3.0-dev zip
+
+      - name: Build, check and make the archives
+        run: |
+          make distcheck
+          make dist
+          for f in gano-*.tar.gz gano-*.zip; do sha256sum "$f" > "$f.sha256"; done
+          ls -l gano-*
+
+      - name: Upload to the release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --title "$TAG" --generate-notes --verify-tag
+          gh release upload "$TAG" --clobber \
+            gano-*.tar.gz gano-*.tar.gz.sha256 gano-*.zip gano-*.zip.sha256

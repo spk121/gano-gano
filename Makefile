@@ -4,7 +4,7 @@
 #   make check       run the test suites (after compiling)
 #   make install     install the modules, compiled modules and bin/gano
 #   make uninstall   remove what `make install` installed
-#   make dist        make gano-$(VERSION).tar.gz
+#   make dist        make gano-$(VERSION).tar.gz and gano-$(VERSION).zip
 #   make distcheck   make the tarball, then build and check it unpacked
 #   make clean       remove build products
 #
@@ -49,7 +49,7 @@ OBJECTS    := $(MODULES:src/gano/%.scm=$(BUILDDIR)/gano/%.go)
 TESTS      := $(sort $(wildcard test/test-*.scm))
 DISTFILES  = Makefile README NEWS AUTHORS COPYING LICENSE \
              bin/gano $(MODULES) \
-             test/run-all.sh $(TESTS) \
+             Dockerfile test/run-all.sh $(TESTS) \
              tools/guile-cache.sh tools/generate-wcwidth.py tools/gano.in
 DISTDIR    = $(PACKAGE)-$(VERSION)
 
@@ -105,7 +105,7 @@ uninstall:
 	rm -f $(DESTDIR)$(bindir)/gano
 	-rmdir $(DESTDIR)$(guilesitedir)/gano $(DESTDIR)$(guileccachedir)/gano 2>/dev/null
 
-dist: $(DISTDIR).tar.gz
+dist: $(DISTDIR).tar.gz $(DISTDIR).zip
 
 $(DISTDIR).tar.gz: $(DISTFILES)
 	rm -rf $(DISTDIR)
@@ -114,7 +114,14 @@ $(DISTDIR).tar.gz: $(DISTFILES)
 	tar czf $@ $(DISTDIR)
 	rm -rf $(DISTDIR)
 
-distcheck: dist
+$(DISTDIR).zip: $(DISTFILES)
+	rm -rf $(DISTDIR) $@
+	mkdir -p $(DISTDIR)
+	tar cf - $(DISTFILES) | (cd $(DISTDIR) && tar xf -)
+	zip -qr $@ $(DISTDIR)
+	rm -rf $(DISTDIR)
+
+distcheck: $(DISTDIR).tar.gz
 	rm -rf $(BUILDDIR)/distcheck
 	mkdir -p $(BUILDDIR)/distcheck
 	tar xzf $(DISTDIR).tar.gz -C $(BUILDDIR)/distcheck
@@ -123,4 +130,4 @@ distcheck: dist
 	@echo "$(DISTDIR).tar.gz is ready"
 
 clean:
-	rm -rf $(BUILDDIR) $(DISTDIR) $(DISTDIR).tar.gz
+	rm -rf $(BUILDDIR) $(DISTDIR) $(DISTDIR).tar.gz $(DISTDIR).zip

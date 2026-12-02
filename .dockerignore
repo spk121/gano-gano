@@ -1,0 +1,6 @@
+.git
+.cache
+build
+attic
+gano-*.tar.gz
+gano-*.zip

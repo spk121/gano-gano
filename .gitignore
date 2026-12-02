@@ -1,6 +1,7 @@
 # Untracked files
 *.tar
 *.gz
+*.zip
 nano*
 
 # Build products
@@ -9,6 +10,9 @@ TAGS
  
 # Temp files
 .*
+!.gitignore
+!.dockerignore
+!.github/
 *~
 \#*
 *.tmp
