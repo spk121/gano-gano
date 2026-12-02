@@ -81,12 +81,13 @@ $(BUILDDIR)/gano/%.go: src/gano/%.scm
 
 # A module is recompiled when a module it imports changes (Guile inlines
 # across modules, so a stale import can leave stale code).  The
-# dependencies come from the (gano ...) names each source mentions.
+# dependencies come from the (gano ...) names each source mentions
+# outside comments.
 $(BUILDDIR)/deps.mk: $(MODULES)
 	@mkdir -p $(@D)
 	@for f in $(MODULES); do \
 	  m=$$(basename $$f .scm); \
-	  for d in $$(grep -o '(gano [a-z0-9-]*)' $$f | sed 's/(gano \(.*\))/\1/' | sort -u); do \
+	  for d in $$(grep -v '^[[:space:]]*;' $$f | grep -o '(gano [a-z0-9-]*)' | sed 's/(gano \(.*\))/\1/' | sort -u); do \
 	    if [ "$$d" != "$$m" ] && [ -f src/gano/$$d.scm ]; then \
 	      echo "$(BUILDDIR)/gano/$$m.go: $(BUILDDIR)/gano/$$d.go"; \
 	    fi; \

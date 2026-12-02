@@ -34,8 +34,10 @@ for t in $tests; do
     (cd "$logdir" && "$GUILE" -L "$top/src" "$t") >"$out" 2>&1
     rc=$?
     # A file may contain several top-level test-begin/test-end pairs,
-    # each printing its own summary, so add them up.
-    count() { awk -v pat="^# of $1 " '$0 ~ pat { n += $NF } END { print n + 0 }' "$out"; }
+    # each printing its own summary, so add them up.  Guile 3.0.9 and
+    # earlier print "# of expected passes      75"; the SRFI-64 of Guile
+    # 3.0.10 and later prints "*** # of expected passes    : 75".
+    count() { awk -v pat="^([*][*][*] )?# of $1[ :]" '$0 ~ pat { n += $NF } END { print n + 0 }' "$out"; }
     pass=$(count "expected passes")
     fail=$(count "unexpected failures")
     xfail=$(count "expected failures")
@@ -43,7 +45,7 @@ for t in $tests; do
     total_pass=$((total_pass + pass))
     total_fail=$((total_fail + fail))
 
-    if [ $rc -ne 0 ] || ! grep -q '^# of ' "$out"; then
+    if [ $rc -ne 0 ] || ! grep -Eq '^([*][*][*] )?# of ' "$out"; then
         result="CRASH"
         status=1
     elif [ "$fail" -gt 0 ] || [ "$xpass" -gt 0 ]; then

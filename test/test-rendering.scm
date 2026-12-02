@@ -333,7 +333,7 @@
       (sgr-set-background-color! sgr color)
       (equal? (sgr-background-color sgr) color)))
   
-  (test-error "sgr-set-foreground-color! rejects invalid color"
+  (test-error "sgr-set-foreground-color! rejects invalid color" #t
     (sgr-set-foreground-color! (make-default-sgr) 'invalid-color)))
 
 ;;; =================================================================
@@ -534,14 +534,14 @@
 ;;; Tests for error conditions
 (test-group "error-handling"
   ;; Invalid attributes
-  (test-error "sgr-apply-attribute! rejects unknown attribute"
+  (test-error "sgr-apply-attribute! rejects unknown attribute" #t
     (sgr-apply-attribute! (make-default-sgr) 'unknown-attribute))
   
   ;; Invalid colors
-  (test-error "sgr-set-foreground-color! rejects invalid color"
+  (test-error "sgr-set-foreground-color! rejects invalid color" #t
     (sgr-set-foreground-color! (make-default-sgr) 'not-a-color))
   
-  (test-error "sgr-set-background-color! rejects invalid color"
+  (test-error "sgr-set-background-color! rejects invalid color" #t
     (sgr-set-background-color! (make-default-sgr) 123))
   
   ;; Invalid color ranges

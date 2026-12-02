@@ -317,7 +317,7 @@
                 0
                 (find-word-begin-backward "hello" 0 char-word-delimiter?))
         
-    (test-error "start beyond end of string"
+    (test-error "start beyond end of string" #t
                 (find-word-begin-backward "hello world" 20 char-word-delimiter?))
     
     ;; Multiple consecutive delimiters
@@ -333,44 +333,43 @@
   
   (test-group "negative-index-errors"
     ;; Test that functions properly reject negative indices
-    (test-error "find-word-end-forward rejects negative index"
+    (test-error "find-word-end-forward rejects negative index" #t
                 (find-word-end-forward "hello world" -1 char-word-delimiter?))
     
-    (test-error "find-word-begin-backward rejects negative index" 
+    (test-error "find-word-begin-backward rejects negative index" #t 
                 (find-word-begin-backward "hello world" -1 char-word-delimiter?))
     
-    (test-error "skip-word-chars-forward rejects negative index"
+    (test-error "skip-word-chars-forward rejects negative index" #t
                 (skip-word-chars-forward "hello world" -1 char-word-delimiter?))
     
-    (test-error "skip-word-chars-backward rejects negative index"
+    (test-error "skip-word-chars-backward rejects negative index" #t
                 (skip-word-chars-backward "hello world" -1 char-word-delimiter?))
     
-    (test-error "skip-whitespace-forward rejects negative index"
+    (test-error "skip-whitespace-forward rejects negative index" #t
                 (skip-whitespace-forward "hello world" -1))
     
-    (test-error "skip-whitespace-backward rejects negative index"
+    (test-error "skip-whitespace-backward rejects negative index" #t
                 (skip-whitespace-backward "hello world" -1))
     
-    (test-error "skip-delimiters-forward rejects negative index"
+    (test-error "skip-delimiters-forward rejects negative index" #t
                 (skip-delimiters-forward "hello world" -1))
     
-    (test-error "skip-delimiters-backward rejects negative index"
+    (test-error "skip-delimiters-backward rejects negative index" #t
                 (skip-delimiters-backward "hello world" -1)))
 
   (test-group "beyond-bounds-index-behavior"
     
-    (test-error "find-word-end-forward beyond bounds returns string length"
+    (test-error "find-word-end-forward beyond bounds returns string length" #t
                 (find-word-end-forward "hello world" 20 char-word-delimiter?))
     
-    (test-error "skip-whitespace-forward beyond bounds returns string length"
+    (test-error "skip-whitespace-forward beyond bounds returns string length" #t
                 (skip-whitespace-forward "hello world" 20))
     
     ;; For backward functions, beyond bounds should return reasonable values
-    (test-error "find-word-begin-backward beyond bounds"
+    (test-error "find-word-begin-backward beyond bounds" #t
                 (find-word-begin-backward "hello world" 20 char-word-delimiter?))
     
-    (test-error "skip-whitespace-backward beyond bounds"
-                10  ; last non-whitespace position
+    (test-error "skip-whitespace-backward beyond bounds" #t
                 (skip-whitespace-backward "hello world" 20))))
 
     ;; Mixed delimiters
@@ -429,7 +428,7 @@
                 5
                 (skip-word-chars-forward "hello" 5 char-word-delimiter?))
     
-    (test-error "negative start index"
+    (test-error "negative start index" #t
                 (skip-word-chars-forward "hello" -1 char-word-delimiter?))
     
     ;; Starting on delimiters
@@ -497,10 +496,10 @@
                 0
                 (skip-word-chars-backward "hello" 0 char-word-delimiter?))
     
-    (test-error "negative start index"
+    (test-error "negative start index" #t
                 (skip-word-chars-backward "hello" -5 char-word-delimiter?))
     
-    (test-error "start beyond end"
+    (test-error "start beyond end" #t
                 (skip-word-chars-backward "hello world" 20 char-word-delimiter?))
     
     ;; Starting on delimiters
@@ -558,10 +557,10 @@
                 5
                 (skip-whitespace-forward "hello" 5))
     
-    (test-error "start beyond end"
+    (test-error "start beyond end" #t
                 (skip-whitespace-forward "hello" 10))
     
-    (test-error "negative start"
+    (test-error "negative start" #t
                 (skip-whitespace-forward "hello" -1))
     
     ;; Different whitespace types
@@ -627,10 +626,10 @@
                 0
                 (skip-whitespace-backward "hello" 0))
     
-    (test-error "negative start"
+    (test-error "negative start" #t
                 (skip-whitespace-backward "hello" -1))
     
-    (test-error "start beyond end"
+    (test-error "start beyond end" #t
                 (skip-whitespace-backward "hello   " 20))
     
     ;; Different whitespace types
@@ -839,11 +838,11 @@
     
     ;; Test error conditions and edge cases that might cause infinite loops
     (test-group "error-conditions"
-      (test-error "very negative index" 
+      (test-error "very negative index" #t 
                    (find-word-end-forward "hello" -1000 char-word-delimiter?))
-      (test-error "very large index"
+      (test-error "very large index" #t
                    (find-word-end-forward "hello" 1000 char-word-delimiter?))
-      (test-error "empty string with large index"
+      (test-error "empty string with large index" #t
                    (find-word-end-forward "" 1000 char-word-delimiter?))))
   
   (test-group "skip-functions"
@@ -1078,10 +1077,10 @@
   
   (test-group "invalid-cases-raise-exceptions"
     ;; Test that appropriate exceptions are raised
-    (test-error "combining mark without base raises exception"
+    (test-error "combining mark without base raises exception" #t
                    (validate-combining-mark-limits "\u0301"))
     
-    (test-error "too many combining marks raises exception"
+    (test-error "too many combining marks raises exception" #t
                 (validate-combining-mark-limits "a\u0301\u0302\u0303\u0304\u0305")))
     
   ;; Test exception details for too-many-combining-marks

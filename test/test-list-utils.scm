@@ -27,20 +27,20 @@
     '(1 2 3 4 99)
     (list-update '(1 2 3 4 5) 4 99))
 
-  (test-error "negative index throws error"
+  (test-error "negative index throws error" #t
     (list-update '(1 2 3 4 5) -1 99))
 
-  (test-error "index too large throws error"
+  (test-error "index too large throws error" #t
     (list-update '(1 2 3 4 5) 5 99))
 
-  (test-error "empty list any index throws error"
+  (test-error "empty list any index throws error" #t
     (list-update '() 0 99))
 
   (test-equal "single element list valid update"
     '(99)
     (list-update '(42) 0 99))
 
-  (test-error "single element list invalid index"
+  (test-error "single element list invalid index" #t
     (list-update '(42) 1 99)))
 
 ;;; Tests for list-insert
@@ -57,17 +57,17 @@
     '(1 2 3 99)
     (list-insert '(1 2 3) 3 99))
 
-  (test-error "insert beyond end throws error"
+  (test-error "insert beyond end throws error" #t
     (list-insert '(1 2 3) 4 99))
 
-  (test-error "negative index throws error"
+  (test-error "negative index throws error" #t
     (list-insert '(1 2 3) -1 99))
 
   (test-equal "insert into empty list at 0"
     '(99)
     (list-insert '() 0 99))
 
-  (test-error "insert into empty list beyond 0"
+  (test-error "insert into empty list beyond 0" #t
     (list-insert '() 1 99)))
 
 ;;; Tests for list-delete-range
@@ -96,19 +96,19 @@
     '(1 2 3 4 5)
     (list-delete-range '(1 2 3 4 5) 2 2))
 
-  (test-error "start > end throws error"
+  (test-error "start > end throws error" #t
     (list-delete-range '(1 2 3 4 5) 3 2))
 
-  (test-error "start beyond list throws error"
+  (test-error "start beyond list throws error" #t
     (list-delete-range '(1 2 3) 4 5))
 
-  (test-error "end beyond list throws error"
+  (test-error "end beyond list throws error" #t
     (list-delete-range '(1 2 3) 1 5))
 
-  (test-error "negative start throws error"
+  (test-error "negative start throws error" #t
     (list-delete-range '(1 2 3 4 5) -1 2))
 
-  (test-error "negative end throws error"
+  (test-error "negative end throws error" #t
     (list-delete-range '(1 2 3 4 5) 1 -1))
 
   (test-equal "empty list with valid range"
@@ -145,16 +145,16 @@
     '(1 2 x y z 3 4 5)
     (list-replace-range '(1 2 3 4 5) 2 2 '(x y z)))
 
-  (test-error "start beyond list throws error"
+  (test-error "start beyond list throws error" #t
     (list-replace-range '(1 2 3) 4 5 '(x y z)))
 
-  (test-error "end beyond list throws error"
+  (test-error "end beyond list throws error" #t
     (list-replace-range '(1 2 3) 1 5 '(x y z)))
 
-  (test-error "negative start throws error"
+  (test-error "negative start throws error" #t
     (list-replace-range '(1 2 3) -1 2 '(x y z)))
 
-  (test-error "start > end throws error"
+  (test-error "start > end throws error" #t
     (list-replace-range '(1 2 3) 2 1 '(x y z))))
 
 ;;; =================================================================
@@ -203,13 +203,13 @@
     '(5 1 2 3 4)
     (list-move '(1 2 3 4 5) 4 0))
 
-  (test-error "invalid from-index throws error"
+  (test-error "invalid from-index throws error" #t
     (list-move '(1 2 3 4 5) -1 2))
 
-  (test-error "invalid to-index throws error"
+  (test-error "invalid to-index throws error" #t
     (list-move '(1 2 3 4 5) 2 6))
 
-  (test-error "from-index out of bounds throws error"
+  (test-error "from-index out of bounds throws error" #t
     (list-move '(1 2 3 4 5) 5 2)))
 
 ;;; Tests for list-swap
@@ -230,13 +230,13 @@
     '(2 1 3 4 5)
     (list-swap '(1 2 3 4 5) 0 1))
 
-  (test-error "invalid index1 throws error"
+  (test-error "invalid index1 throws error" #t
     (list-swap '(1 2 3 4 5) -1 3))
 
-  (test-error "invalid index2 throws error"
+  (test-error "invalid index2 throws error" #t
     (list-swap '(1 2 3 4 5) 1 5))
 
-  (test-error "both indices invalid throws error"
+  (test-error "both indices invalid throws error" #t
     (list-swap '(1 2 3 4 5) -1 5)))
 
 ;;; Tests for list-split-at
@@ -253,17 +253,17 @@
     (values '(1 2 3 4 5) '())
     (list-split-at '(1 2 3 4 5) 5))
 
-  (test-error "split beyond end throws error"
+  (test-error "split beyond end throws error" #t
     (list-split-at '(1 2 3) 4))
 
-  (test-error "negative index throws error"
+  (test-error "negative index throws error" #t
     (list-split-at '(1 2 3) -1))
 
   (test-equal "split empty list at 0"
     (values '() '())
     (list-split-at '() 0))
 
-  (test-error "split empty list beyond 0 throws error"
+  (test-error "split empty list beyond 0 throws error" #t
     (list-split-at '() 1)))
 
 ;;; Tests for list-insert-multiple
@@ -284,10 +284,10 @@
     '(1 2 3)
     (list-insert-multiple '(1 2 3) 1 '()))
 
-  (test-error "insert beyond end throws error"
+  (test-error "insert beyond end throws error" #t
     (list-insert-multiple '(1 2 3) 4 '(a b c)))
 
-  (test-error "negative index throws error"
+  (test-error "negative index throws error" #t
     (list-insert-multiple '(1 2 3) -1 '(a b c))))
 
 ;;; Tests for list-update-multiple
@@ -308,7 +308,7 @@
     '(1 99 3 4 5)
     (list-update-multiple '(1 2 3 4 5) '((1 . 99))))
 
-  (test-error "invalid index in updates throws error"
+  (test-error "invalid index in updates throws error" #t
     (list-update-multiple '(1 2 3 4 5) '((0 . 99) (5 . 88)))))
 
 ;;; =================================================================
@@ -374,31 +374,31 @@
     (list-replace-multiple '(1 2 3 4 5 6)
                            '((0 2 (a b)) (2 4 (x y)))))
 
-  (test-error "overlapping by one position throws error"
+  (test-error "overlapping by one position throws error" #t
     (list-replace-multiple '(1 2 3 4 5 6)
 			   '((0 3 (a b)) (2 5 (x y)))))
 
-  (test-error "range1 starts inside range2"
+  (test-error "range1 starts inside range2" #t
     (list-replace-multiple '(1 2 3 4 5 6 7 8)
 			   '((1 4 (a)) (3 6 (b)))))
 
-  (test-error "range1 ends inside range2"
+  (test-error "range1 ends inside range2" #t
     (list-replace-multiple '(1 2 3 4 5 6 7 8)
 			   '((1 5 (a)) (3 7 (b)))))
 
-  (test-error "range1 completely contains range2"
+  (test-error "range1 completely contains range2" #t
     (list-replace-multiple '(1 2 3 4 5 6 7 8)
 			   '((0 6 (a)) (2 4 (b)))))
 
-  (test-error "range2 completely contains range1"
+  (test-error "range2 completely contains range1" #t
     (list-replace-multiple '(1 2 3 4 5 6 7 8)
 			   '((2 4 (a)) (0 6 (b)))))
 
-  (test-error "identical ranges"
+  (test-error "identical ranges" #t
     (list-replace-multiple '(1 2 3 4 5)
 			   '((1 4 (a)) (1 4 (b)))))
 
-  (test-error "three ranges with middle overlapping both"
+  (test-error "three ranges with middle overlapping both" #t
     (list-replace-multiple '(1 2 3 4 5 6 7 8 9 10)
 			   '((0 3 (a)) (2 6 (b)) (5 8 (c)))))
 
@@ -438,31 +438,31 @@
     (list-replace-multiple '(1 2 3 4 5)
                            '((1 1 (a b)) (2 2 (x y)))))
 
-  (test-error "overlapping ranges throw error"
+  (test-error "overlapping ranges throw error" #t
     (list-replace-multiple '(1 2 3 4 5 6)
 			   '((0 3 (a b)) (2 5 (x y z)))))
 
-  (test-error "completely contained range throws error"
+  (test-error "completely contained range throws error" #t
     (list-replace-multiple '(1 2 3 4 5 6)
 			   '((0 5 (a b c)) (2 3 (x)))))
 
-  (test-error "containing range throws error"
+  (test-error "containing range throws error" #t
     (list-replace-multiple '(1 2 3 4 5 6)
 			   '((2 3 (x)) (0 5 (a b c)))))
 
-  (test-error "identical ranges throw error"
+  (test-error "identical ranges throw error" #t
     (list-replace-multiple '(1 2 3 4 5)
 			   '((1 3 (a b)) (1 3 (x y)))))
 
-  (test-error "partial overlap at end throws error"
+  (test-error "partial overlap at end throws error" #t
     (list-replace-multiple '(1 2 3 4 5 6)
 			   '((0 3 (a b)) (2 4 (x y)))))
 
-  (test-error "partial overlap at start throws error"
+  (test-error "partial overlap at start throws error" #t
     (list-replace-multiple '(1 2 3 4 5 6)
 			   '((1 4 (a b)) (0 2 (x y)))))
 
-  (test-error "invalid indices in replacement throw error"
+  (test-error "invalid indices in replacement throw error" #t
     (list-replace-multiple '(1 2 3 4 5)
 			   '((0 2 (a b)) (3 8 (x y z))))))
 
@@ -503,32 +503,32 @@
 			'((replace 1 3 (x))
                           (update 3 4))))
 
-  (test-error "overlapping update and replace throws error"
+  (test-error "overlapping update and replace throws error" #t
     (list-apply-updates '(1 2 3 4 5)
 			'((update 2 99)
 			  (replace 1 4 (a b c)))))
 
-  (test-error "overlapping delete and insert throws error"
+  (test-error "overlapping delete and insert throws error" #t
     (list-apply-updates '(1 2 3 4 5)
 			'((delete 1 4)
 			  (insert 2 x))))
 
-  (test-error "overlapping replace operations throw error"
+  (test-error "overlapping replace operations throw error" #t
     (list-apply-updates '(1 2 3 4 5)
 			'((replace 0 3 (a b))
 			  (replace 2 5 (x y z)))))
 
-  (test-error "complex overlapping sequence throws error"
+  (test-error "complex overlapping sequence throws error" #t
     (list-apply-updates '(1 2 3 4 5)
 			'((insert 0 start)
 			  (replace 1 4 (middle))
 			  (insert 3 end))))
 
-  (test-error "invalid operation indices throw error"
+  (test-error "invalid operation indices throw error" #t
     (list-apply-updates '(1 2 3 4 5)
 			'((update 0 99) (update 10 88))))
 
-  (test-error "unknown operation throws error"
+  (test-error "unknown operation throws error" #t
     (list-apply-updates '(1 2 3 4 5)
 			'((unknown 0 99)))))
 
@@ -588,7 +588,7 @@
     '(99)
     (list-update '(42) 0 99))
 
-  (test-error "single element list invalid index"
+  (test-error "single element list invalid index" #t
     (list-update '(42) 1 99))
 
   (test-equal "operations preserve list structure"
@@ -599,7 +599,7 @@
     '(1 (a (b c)) 3)
     (list-insert '(1 3) 1 '(a (b c))))
 
-  (test-error "empty list operations with invalid indices"
+  (test-error "empty list operations with invalid indices" #t
     (list-update '() 0 99)))
 
 ;;; Test suite cleanup

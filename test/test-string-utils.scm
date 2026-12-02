@@ -223,10 +223,10 @@
     "hxeabcllo" (string-insert-multiple "hello" '((1 . #\x) (2 . "abc")))))
 
 (test-group "string-insert-multiple-errors"
-  (test-error "negative index"
+  (test-error "negative index" #t
 	      (string-insert-multiple "hello" '((-1 . #\x))))
   
-  (test-error "multiple negative indices"
+  (test-error "multiple negative indices" #t
 	      (string-insert-multiple "hello" '((-1 . #\x) (-2 . #\y)))))
 
 (test-group "string-replace-multiple"
@@ -239,19 +239,19 @@
 				     '((1 2 "a") (2 4 "bc")))))
 
 (test-group "string-replace-multiple-errors"
-  (test-error "overlapping ranges" 
+  (test-error "overlapping ranges" #t 
 	      (string-replace-multiple "hello" '((1 3 "xy") (2 4 "zw"))))
   
-  (test-error "end index out of bounds" 
+  (test-error "end index out of bounds" #t 
 	      (string-replace-multiple "hello" '((3 10 "xyz"))))
   
-  (test-error "negative start index"
+  (test-error "negative start index" #t
 	      (string-replace-multiple "hello" '((-1 2 "xyz"))))
   
-  (test-error "start greater than end"
+  (test-error "start greater than end" #t
 	      (string-replace-multiple "hello" '((3 1 "xyz"))))
   
-  (test-error "multiple overlapping ranges"
+  (test-error "multiple overlapping ranges" #t
 	      (string-replace-multiple "hello" '((1 3 "a") (2 4 "b") (5 6 "c")))))
 
 ;;; =================================================================

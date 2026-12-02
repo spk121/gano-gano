@@ -129,7 +129,7 @@
            (char=? (key-char key) #\a))))
   
   ;; Error cases
-  (test-error "invalid key string throws error"
+  (test-error "invalid key string throws error" #t
     (string->key "invalid-key-name")))
 
 ;;; =================================================================
@@ -419,10 +419,10 @@
     (let ([key (function-key 12)])
       (eq? (key-symbol key) 'f12)))
   
-  (test-error "function-key validates range (too low)"
+  (test-error "function-key validates range (too low)" #t
     (function-key 0))
   
-  (test-error "function-key validates range (too high)"
+  (test-error "function-key validates range (too high)" #t
     (function-key 13))
   
   ;; Special key
@@ -434,7 +434,7 @@
     (let ([key (special-key "enter")])
       (eq? (key-symbol key) 'enter)))
   
-  (test-error "special-key validates name"
+  (test-error "special-key validates name" #t
     (special-key "invalid")))
 
 ;;; Tests for predefined key constants
@@ -560,7 +560,7 @@
            (iota 12 1)))
   
   ;; Multiple character sequences should fail
-  (test-error "multi-character base key fails"
+  (test-error "multi-character base key fails" #t
     (string->key "abc"))
   
   ;; Whitespace handling
