@@ -2,6 +2,8 @@
 #
 #   make             byte-compile the modules into build/, with warnings
 #   make check       run the test suites (after compiling)
+#   make install     install the modules, compiled modules and bin/gano
+#   make uninstall   remove what `make install` installed
 #   make dist        make gano-$(VERSION).tar.gz
 #   make distcheck   make the tarball, then build and check it unpacked
 #   make clean       remove build products
@@ -24,6 +26,16 @@ endif
 
 BUILDDIR   = build
 
+# Installation directories.  The modules go where Guile looks by
+# default; `make install DESTDIR=/tmp/stage` stages the install.
+prefix         = /usr/local
+bindir         = $(prefix)/bin
+guilesitedir   = $(shell $(PKG_CONFIG) --variable=sitedir $(GUILE_PC))
+guileccachedir = $(shell $(PKG_CONFIG) --variable=siteccachedir $(GUILE_PC))
+INSTALL        = install
+INSTALL_DATA   = $(INSTALL) -m 644
+INSTALL_SCRIPT = $(INSTALL) -m 755
+
 # Every warning except the unused-variable / unused-toplevel ones
 WARNINGS   = -Wunbound-variable -Warity-mismatch -Wformat \
              -Wmacro-use-before-definition -Wuse-before-definition \
@@ -38,10 +50,10 @@ TESTS      := $(sort $(wildcard test/test-*.scm))
 DISTFILES  = Makefile README NEWS AUTHORS COPYING LICENSE \
              bin/gano $(MODULES) \
              test/run-all.sh $(TESTS) \
-             tools/guile-cache.sh tools/generate-wcwidth.py
+             tools/guile-cache.sh tools/generate-wcwidth.py tools/gano.in
 DISTDIR    = $(PACKAGE)-$(VERSION)
 
-.PHONY: all check dist distcheck clean
+.PHONY: all check install uninstall dist distcheck clean
 
 all: $(OBJECTS)
 
@@ -72,6 +84,26 @@ $(BUILDDIR)/deps.mk: $(MODULES)
 # are auto-compiled into .cache/guile (see tools/guile-cache.sh).
 check: all
 	GUILE=$(GUILE) GUILE_LOAD_COMPILED_PATH=$(abspath $(BUILDDIR)) test/run-all.sh
+
+# The sources are installed before the compiled modules so that each .go
+# is newer than its .scm; otherwise Guile would think it stale.  The
+# installed bin/gano is made from tools/gano.in, since the source-tree
+# bin/gano finds the modules relative to itself.
+install: all
+	$(INSTALL) -d $(DESTDIR)$(guilesitedir)/gano $(DESTDIR)$(guileccachedir)/gano $(DESTDIR)$(bindir)
+	$(INSTALL_DATA) $(MODULES) $(DESTDIR)$(guilesitedir)/gano
+	$(INSTALL_DATA) $(OBJECTS) $(DESTDIR)$(guileccachedir)/gano
+	sed -e 's|@GUILE@|$(GUILE)|g' \
+	    -e 's|@guilesitedir@|$(guilesitedir)|g' \
+	    -e 's|@guileccachedir@|$(guileccachedir)|g' \
+	    tools/gano.in > $(BUILDDIR)/gano.sh
+	$(INSTALL_SCRIPT) $(BUILDDIR)/gano.sh $(DESTDIR)$(bindir)/gano
+
+uninstall:
+	rm -f $(MODULES:src/gano/%=$(DESTDIR)$(guilesitedir)/gano/%)
+	rm -f $(OBJECTS:$(BUILDDIR)/gano/%=$(DESTDIR)$(guileccachedir)/gano/%)
+	rm -f $(DESTDIR)$(bindir)/gano
+	-rmdir $(DESTDIR)$(guilesitedir)/gano $(DESTDIR)$(guileccachedir)/gano 2>/dev/null
 
 dist: $(DISTDIR).tar.gz
 

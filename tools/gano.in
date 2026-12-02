@@ -1,0 +1,14 @@
+#!/bin/sh
+# gano, a simple console text editor in GNU Guile (installed copy).
+#
+#   gano [FILE]
+#
+# Generated from tools/gano.in by `make install`.  Set GUILE to choose
+# the Guile binary.
+
+GUILE_LOAD_COMPILED_PATH="@guileccachedir@${GUILE_LOAD_COMPILED_PATH:+:$GUILE_LOAD_COMPILED_PATH}"
+export GUILE_LOAD_COMPILED_PATH
+
+exec "${GUILE:-@GUILE@}" -L "@guilesitedir@" \
+     -c '((@ (gano editor) editor-main) (cons "gano" (cdr (command-line))))' \
+     "$@"
