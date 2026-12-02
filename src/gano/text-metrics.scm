@@ -1,6 +1,6 @@
 ;;;; text-metrics.scm --- Unicode text measurement        -*- coding: utf-8 -*-
 
-;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;	Copyright (C) 2025,2026 Michael L. Gran <spk121@yahoo.com>
 ;;;;
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
