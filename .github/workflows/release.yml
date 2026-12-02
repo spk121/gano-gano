@@ -1,5 +1,5 @@
 # Build the source tarball and zip, with SHA-256 sums, and attach them to
-# the GitHub release for a tag.  Runs when a tag on master is pushed, or
+# the GitHub release for a tag.  Runs when a tag is pushed, or
 # by hand (Actions > Release > Run workflow) for a tag that already exists.
 name: Release
 
@@ -26,9 +26,6 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
-
-      - name: Check that the tag is on master
-        run: git merge-base --is-ancestor HEAD origin/master
 
       - name: Install Guile
         run: |

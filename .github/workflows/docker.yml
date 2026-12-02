@@ -1,5 +1,5 @@
 # Build the Docker image (Guile 3.0 with gano installed) and push it to
-# ghcr.io/<owner>/<repo>.  Runs when a tag on master is pushed, or by hand
+# ghcr.io/<owner>/<repo>.  Runs when a tag is pushed, or by hand
 # (Actions > Docker > Run workflow) for a tag that already exists.
 name: Docker
 
@@ -26,9 +26,6 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
-
-      - name: Check that the tag is on master
-        run: git merge-base --is-ancestor HEAD origin/master
 
       - name: Image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
