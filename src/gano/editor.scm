@@ -112,7 +112,7 @@
             editor-main))
 
 ;; The version, also read by the Makefile
-(define gano-version "0.0.1")
+(define gano-version "0.0.2")
 
 ;;; =================================================================
 ;;; EDITOR STATE

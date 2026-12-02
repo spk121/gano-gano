@@ -1,6 +1,6 @@
 gano NEWS
 
-* 0.0.2 (unreleased)
+* 0.0.2 (2026-12-01)
 
 - Installing: `make install` puts the modules and their compiled .go
   files where Guile finds them (the sitedir and siteccachedir given by
