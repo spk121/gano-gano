@@ -1,4 +1,24 @@
-;;; Text Metrics Module for GNU Guile - Fully Immutable
+;;;; text-metrics.scm --- Unicode text measurement        -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
+;;;
 ;;; Efficient Unicode text rendering and positioning utilities
 ;;; All operations are purely functional - no mutation of strings or data structures
 ;;;
@@ -20,6 +40,8 @@
 ;;; Text is laid out left to right.  Bidirectional text is not
 ;;; reordered: terminals apply their own bidi handling to the logical
 ;;; order we send them.
+;;;
+;;; Code:
 
 (define-module (gano text-metrics)
   #:use-module (srfi srfi-9)        ; record types

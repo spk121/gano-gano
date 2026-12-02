@@ -1,36 +1,23 @@
-;;;; A Character Cell Buffer Frame
+;;;; frame.scm --- viewport onto a character buffer       -*- coding: utf-8 -*-
 
-;;;; These are functions that define the view of a character cell
-;;;; buffer.  The view is a rectangular region defined by the coordinate
-;;;; of its top left corner, its width, and its height.  The 'units'
-;;;; are character cells: Latin characters are 1 cell wide by 1 cell high;
-;;;; Kanji and Hanzi are 2 cells wide by 1 cell high.
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-;;;; Creating the list of strings that comprise a view from a character-cell
-;;;; buffer and a window is here called 'rendering'.
+;;; Author: Michael Gran <spk121@yahoo.com>
 
-;;;; There are two different renderings.  The regular rendering will
-;;;; return a list of strings, where each string is the portion of a
-;;;; line of a cbuf that is visible in the window.  The curses rendering is
-;;;; a list of lists of complex characters, where a complex character
-;;;; is a base character plus possibly some combining marks.
-
-;;;; The commands in this file move the view without changing the active
-;;;; data position or the text of the buffer.
-
-;; NP - next page
-;; FF - form feed
-;; PP - preceding page
-;; PPA - page position absolute
-;; PPB - page position backward
-;; PPR - page position forward
-;; SD - scroll down
-;; SL - scroll left
-;; SPH - set page home
-;; SPL - set page limit
-;; SR - scroll right
-;; SU - scroll up
-;;;; Modernized Frame Module - ECMA-48 Viewport for Character Cell Buffers
+;;; Commentary:
 ;;;
 ;;; A frame defines a rectangular viewport into a character cell buffer.
 ;;; Coordinates are in character cells: Latin characters are 1 cell wide,
@@ -38,6 +25,37 @@
 ;;;
 ;;; The frame provides view operations that move the viewport without
 ;;; changing the active cursor position or buffer content.
+;;;
+;;; These are functions that define the view of a character cell
+;;; buffer.  The view is a rectangular region defined by the coordinate
+;;; of its top left corner, its width, and its height.  The 'units'
+;;; are character cells: Latin characters are 1 cell wide by 1 cell high;
+;;; Kanji and Hanzi are 2 cells wide by 1 cell high.
+;;;
+;;; Creating the list of strings that comprise a view from a character-cell
+;;; buffer and a window is here called 'rendering'.
+;;;
+;;; There are two different renderings.  The regular rendering will
+;;; return a list of strings, where each string is the portion of a
+;;; line of a cbuf that is visible in the window.  The curses rendering is
+;;; a list of lists of complex characters, where a complex character
+;;; is a base character plus possibly some combining marks.
+;;;
+;;; The commands in this file move the view without changing the active
+;;; data position or the text of the buffer.
+;;;
+;;; NP - next page
+;;; FF - form feed
+;;; PP - preceding page
+;;; PPA - page position absolute
+;;; PPB - page position backward
+;;; PPR - page position forward
+;;; SD - scroll down
+;;; SL - scroll left
+;;; SPH - set page home
+;;; SPL - set page limit
+;;;
+;;; Code:
 
 (define-module (gano frame)
   #:use-module (gano cbuf-core)     ; Character buffer records

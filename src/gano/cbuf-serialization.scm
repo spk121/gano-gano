@@ -1,7 +1,29 @@
-;;; Gano Character Buffer Serialization Module - Updated Version
-;;; Import/export functionality for character buffers
-;;; Supports JSON span format and plain text format
-;;; Updated to align with cbuf-core and cbuf-basic changes
+;;;; cbuf-serialization.scm --- save and load character buffers -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
+;;;
+;;; Converts character buffers to and from external forms: plain text, and
+;;; a JSON format that also keeps the rendering attributes (SGR) of the
+;;; text as spans.
+;;;
+;;; Code:
 
 (define-module (gano cbuf-serialization)
   #:use-module (gano cbuf-core)     ; Core record definitions

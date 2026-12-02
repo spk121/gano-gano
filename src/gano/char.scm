@@ -1,7 +1,29 @@
-;;; -*- mode: scheme; coding: utf-8; -*-
+;;;; char.scm --- predicates on single characters         -*- coding: utf-8 -*-
 
-;;; chars.scm - utility functions that operate on single characters
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
 ;;;
+;;; Predicates on single characters: Latin-1, C0 and other control
+;;; characters, blanks, combining marks, graphic characters and base
+;;; characters (those that are not combining marks).
+;;;
+;;; Code:
 
 (define-module (gano char)
   #:use-module (gano wcwidth)

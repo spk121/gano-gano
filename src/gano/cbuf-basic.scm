@@ -1,8 +1,34 @@
-;;; Gano Character Buffer Module - Complete Basic Operations with Streamlined Undo
-;;; Complete ECMA-48 terminal control implementation with plugin-based undo system
+;;;; cbuf-basic.scm --- basic editing operations and undo -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
 ;;;
-;;; This file contains the minimum viable set of text editing operations
-;;; All operations support undo through a plugin-based registry system
+;;; The minimum set of editing operations on a character buffer (cbuf):
+;;; moving the cursor, inserting and deleting characters, strings and
+;;; lines, and reading and writing text.
+;;;
+;;;    This module also holds the undo and redo system.  Every modifying
+;;;    operation records an undo step through a registry of handlers keyed
+;;;    by the kind of operation, so the later layers (cbuf-standard,
+;;;    cbuf-extra) can add kinds of their own.
+;;;
+;;; Code:
 
 (define-module (gano cbuf-basic)
   #:use-module (ice-9 format)            ; Format function

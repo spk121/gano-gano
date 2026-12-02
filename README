@@ -1,6 +1,22 @@
 gano - a simple console text editor written in GNU Guile
 ========================================================
 
+Home page:   https://github.com/spk121/gano-gano
+Maintainer:  Michael Gran <spk121@yahoo.com>
+License:     GPL version 3 or later (see COPYING)
+
+Downloading
+-----------
+
+Releases are at https://github.com/spk121/gano-gano/releases, as a
+.tar.gz and a .zip of the same files, each with a .sha256 checksum.
+For this version:
+
+    https://github.com/spk121/gano-gano/releases/download/v0.0.2/gano-0.0.2.tar.gz
+    https://github.com/spk121/gano-gano/releases/download/v0.0.2/gano-0.0.2.zip
+
+Check a download with `sha256sum -c gano-0.0.2.tar.gz.sha256`.
+
 Running
 -------
 
@@ -41,10 +57,14 @@ key).  The main ones:
     ^_ or A-g                     go to line[,column]
     Backspace, Delete             delete (joining lines at line ends)
     ^^ (Ctrl+6) or A-a            start selecting
-    ^K / A-6 / ^U                 cut / copy / paste: the selection if
+    F9 / A-6 / ^U                 cut / copy / paste: the selection if
                                   there is one, else the line
                                   (consecutive cuts or copies are
-                                  pasted together)
+                                  pasted together); also Shift+Delete,
+                                  Ctrl+Insert, Shift+Insert
+    ^K                            prefix for the other commands: one or
+                                  two letters follow (^K s a selects
+                                  all); ^G lists them
     A-u / A-e                     undo / redo
     ^W / A-q                      search forward / backward
     ^\ or A-r                     replace, asking at each match

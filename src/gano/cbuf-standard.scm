@@ -1,7 +1,27 @@
-;;; Gano Character Buffer Module - Standard Operations with Undo Support
-;;; Complete ECMA-48 terminal control implementation
+;;;; cbuf-standard.scm --- standard editing operations    -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
 ;;;
-;;; This file contains standard text editing operations beyond the basic MVP.
+;;; Standard editing operations on a character buffer, beyond the basic
+;;; set in (gano cbuf-basic): search and replace, cut and paste,
+;;; indentation, paging and the like.
 ;;;
 ;;; Undo: a command that is a single basic operation (delete-region,
 ;;; insert-string, ...) lets that operation record its own undo step.  A
@@ -9,6 +29,8 @@
 ;;; records one 'line-range step: the lines it is about to change, which
 ;;; undo puts back and redo replaces with the lines it produced.  Every
 ;;; modifying command takes #:undo? too, for use by larger commands.
+;;;
+;;; Code:
 
 (define-module (gano cbuf-standard)
   #:use-module (gano cbuf-core)          ; Core record definitions

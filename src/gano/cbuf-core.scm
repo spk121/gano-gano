@@ -1,6 +1,32 @@
-;;; Gano Character Buffer Core Module
-;;; Core record definitions and basic accessors
-;;; This module contains only the fundamental data structures
+;;;; cbuf-core.scm --- character buffer records and accessors -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
+;;;
+;;; The data structures of the character buffer (cbuf): the <cbuf> record,
+;;; which holds the lines of text with their text metrics and rendering
+;;; attributes, the cursor position, the tab and page sizes, and the
+;;; condition types the buffer layers raise. This module has only the
+;;; records and their accessors; the editing operations are in (gano cbuf-
+;;; basic) and the layers above it.
+;;;
+;;; Code:
 
 (define-module (gano cbuf-core)
   #:use-module (gano text-metrics)  ; Text metrics module

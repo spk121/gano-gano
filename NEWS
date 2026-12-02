@@ -1,6 +1,52 @@
 gano NEWS
 
-* 0.0.1 (unreleased)
+* 0.0.2 (unreleased)
+
+- Installing: `make install` puts the modules and their compiled .go
+  files where Guile finds them (the sitedir and siteccachedir given by
+  pkg-config, in a gano subdirectory) and the gano script in
+  $(prefix)/bin (default /usr/local/bin); DESTDIR is honoured, and
+  `make uninstall` takes it all away again.
+- `make dist` makes a .zip as well as a .tar.gz.  Each release on GitHub
+  carries both, with SHA-256 checksums, and a Docker image with Guile 3.0
+  and gano installed is published to ghcr.io/spk121/gano-gano.
+- The source files carry GPLv3+ copyright notices.
+- The terminal is brought up to date with as few bytes as possible
+  (src/gano/screen.scm) rather than redrawn: the editor works out what
+  turns the screen it last drew into the new one, using scrolling
+  (regions too), inserting and deleting lines and characters, erasing,
+  repeats and the shortest cursor moves.  Typing a character sends
+  about 25 bytes where a redraw sent 2000, so the editor stays
+  responsive on a slow line.  ^L (the redraw command) redraws
+  everything, in any mode, for when the terminal has been garbled.
+- ^K is now a prefix: one or two letters after it pick a command
+  (^K n), or a group and then a command in it (^K s a for select-all;
+  ^G shows them all).  Every editing command now has a key.  As a
+  result cut moves from ^K to F9, as in nano.  The old Windows keys
+  work too: Shift+Delete cuts, Ctrl+Insert copies, Shift+Insert pastes.
+- New commands: set the home and limit columns (^K p h, ^K p l), and
+  toggle the current line between NFC and NFD (^K n).
+- Searching and replacing ignore case by Unicode case folding, and ^W
+  and A-q, like replace, never match part of a letter (an e without the
+  combining accent that follows it, say).  Backward search behaves like
+  forward search.
+- Keyboard input: ESC is taken as the Escape key only after 150 ms;
+  ESC ESC and ESC followed by a key's sequence are read as Alt; a
+  Return sent as CR LF is one Enter; the key strings of xterm's
+  terminfo are all decoded; the keypad's digits and operators type
+  their characters.
+- Saving writes a temporary file first, so a failed write cannot lose
+  the file.
+- Many fixes: the mark stays on its text through edits, moves, deletes
+  and tabifying; prompts are laid out and scrolled by screen cells, so
+  wide characters and combining marks behave; backspace removes
+  combining marks one at a time; forward word and forward paragraph
+  stop where expected; region indent and comment leave blank lines
+  alone and leave out the line a selection ends at the start of;
+  commands that change nothing leave no undo step; C1 control
+  characters are not typed.
+
+* 0.0.1 (2026-11-24)
 
 First working version of the editor.
 
@@ -18,14 +64,6 @@ First working version of the editor.
   (a directory, say) is reported plainly.
 - ^K cuts the selection if there is one, else the line, and A-6 copies
   the same way, as in nano; ^U pastes either.
-- The terminal is brought up to date with as few bytes as possible
-  (src/gano/screen.scm) rather than redrawn: the editor works out what
-  turns the screen it last drew into the new one, using scrolling
-  (regions too), inserting and deleting lines and characters, erasing,
-  repeats and the shortest cursor moves.  Typing a character sends
-  about 25 bytes where a redraw sent 2000, so the editor stays
-  responsive on a slow line.  ^L (the redraw command) redraws
-  everything, in any mode, for when the terminal has been garbled.
 - gano --help, gano --version; "--" ends the options.
 - Plain Makefile: make, make check, make dist.
 - Command registry (src/gano/commands.scm): each command has a short

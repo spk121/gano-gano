@@ -1,6 +1,30 @@
-;;; Gano List Utilities Module
-;;; Functional list manipulation utilities for immutable operations
-;;; Version with strict bounds checking
+;;;; list-utils.scm --- functional list utilities         -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
+;;;
+;;; Procedures that return a new list with an element updated, inserted,
+;;; deleted, moved or swapped, or a range replaced, leaving the original
+;;; list unchanged. Indices are checked strictly: an index out of range is
+;;; an error rather than being clamped.
+;;;
+;;; Code:
 
 (define-module (gano list-utils)
   #:use-module (srfi srfi-1)     ; List utilities

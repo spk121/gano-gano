@@ -1,7 +1,23 @@
-;;; Gano Keys Module
-;;; Key representation, parsing, and binding system
+;;;; keys.scm --- key representation, parsing and bindings -*- coding: utf-8 -*-
 
-;;;; Key Representation System
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
 ;;;
 ;;; This module provides a comprehensive system for representing and
 ;;; manipulating keyboard input in a text editor context. It handles:
@@ -22,6 +38,8 @@
 ;;; - Named special keys: "kup", "kdown", "kleft", "kright", etc.
 ;;; - Shift combinations: "S-F1", "S-kup"
 ;;; - Complex combinations: "C-A-a" (Control + Alt + a)
+;;;
+;;; Code:
 
 (define-module (gano keys)
   #:use-module (gano char)

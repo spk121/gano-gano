@@ -1,7 +1,31 @@
-;;; string-split.scm
-;;; Enhanced string splitting functions for multi-character delimiters
+;;;; string-split.scm --- splitting strings and lines     -*- coding: utf-8 -*-
 
-;;; All functions run in time linear in the length of the input.
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
+;;;
+;;; String splitting for multi-character delimiters and for lines: split
+;;; on a string, on any of a set of characters, or at a character; split
+;;; text into lines, noting whether it ends with a newline and which line
+;;; ending it uses; and normalize line endings. All of them run in time
+;;; linear in the length of the input.
+;;;
+;;; Code:
 
 (define-module (gano string-split)
   #:use-module (srfi srfi-1)        ; List utilities

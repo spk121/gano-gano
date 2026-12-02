@@ -1,7 +1,32 @@
-;;; Gano Character Buffer Module - Extra/Advanced Operations  
-;;; Complete ECMA-48 terminal control implementation
+;;;; cbuf-extra.scm --- advanced editing operations       -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
 ;;;
-;;; This file contains advanced text editing operations beyond standard
+;;; Editing operations beyond (gano cbuf-standard): sorting lines,
+;;; tabifying and untabifying, aligning and adjusting indentation,
+;;; selecting words, sentences and paragraphs, stripping whitespace, and
+;;; case conversion that keeps each character's rendering attributes. Its
+;;; versions of cbuf-upcase-region!, cbuf-downcase-region! and cbuf-
+;;; select-word! replace those of (gano cbuf-standard).
+;;;
+;;; Code:
 
 (define-module (gano cbuf-extra)
   #:use-module (gano cbuf-core)          ; Core record definitions

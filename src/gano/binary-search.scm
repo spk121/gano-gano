@@ -1,3 +1,32 @@
+;;;; binary-search.scm --- binary search over sorted lists -*- coding: utf-8 -*-
+
+;;;;	Copyright (C) 2026 Michael L. Gran <spk121@yahoo.com>
+;;;;
+;;;; This program is free software; you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation; either version 3, or (at your option)
+;;;; any later version.
+;;;;
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;;
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+;;; Author: Michael Gran <spk121@yahoo.com>
+
+;;; Commentary:
+;;;
+;;; Binary search over a sorted list of numbers. binary-search-floor finds
+;;; the last entry at or below a value, and binary-search-ceiling the
+;;; first entry at or above it; each returns the index and the entry
+;;; found. (gano text-metrics) uses them to convert between string indices
+;;; and screen cells.
+;;;
+;;; Code:
+
 (define-module (gano binary-search)
   #:use-module (srfi srfi-1)        ; list utilities
   #:export (
